@@ -26,6 +26,20 @@ def payloads(app):
     return result
 
 
+SCENES = {"foot":"平衡与步态", "skin":"FBG 光学皮肤", "shape":"连续体形状",
+          "assembly":"装配校验", "health":"结构健康", "fbg":"弯曲标定与诊断",
+          "distributed":"分布式感知", "tactile":"材质识别", "optical":"偏振与干涉",
+          "dynamic":"动态滑移与多模态", "taxel":"三轴触觉单元", "pressure":"稀疏压力重建"}
+
+
+def visit_demo(app, kind):
+    app.selectbox(key="quick_experiment").set_value(SCENES[kind]).run()
+    assert not app.exception
+    data = payloads(app)
+    assert set(data) == {kind}
+    return data[kind]
+
+
 def test_all_eight_observers_link_and_hidden_demo_preserves_selection():
     app = AppTest.from_file(ROOT / 'app.py', default_timeout=40).run()
     for key, selected in [('foot_inspector_zone', 2), ('skin_inspect_channel', 3), ('health_inspect_channel', 4), ('taxel_inspect_channel', 4), ('pressure_inspect_row', 3), ('pressure_inspect_col', 4)]:
@@ -35,7 +49,11 @@ def test_all_eight_observers_link_and_hidden_demo_preserves_selection():
     app.select_slider(key="distributed_inspect_index").set_value(40)
     app.run()
     assert not app.exception
-    data = payloads(app)
+    data = {}
+    observed_captions = []
+    for kind in demo_views.LINKED_INSPECTORS:
+        data[kind] = visit_demo(app, kind)
+        observed_captions.extend(x.value for x in app.caption)
     for kind, selected in [('foot', 2), ('skin', 3), ('health', 4), ('taxel', 4)]:
         assert data[kind]['inspection_channel'] == selected
     assert data['shape']['inspection_node'] == 120
@@ -49,9 +67,10 @@ def test_all_eight_observers_link_and_hidden_demo_preserves_selection():
         assert f'id="inspector-{kind}"' in markup
         assert f'href="#demo-{kind}"' in markup
         assert f'href="#inspector-{kind}"' in markup
-    captions = '\n'.join(x.value for x in app.caption)
+    captions = '\n'.join(observed_captions)
     assert '点击‘观察器位置’' in captions
     assert '点击‘观察器时刻’' in captions
+    visit_demo(app, 'taxel')
     app.toggle(key='show_taxel_demo').set_value(False).run()
     assert not app.exception
     assert app.selectbox(key='taxel_inspect_channel').value == 4

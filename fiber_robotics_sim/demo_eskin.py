@@ -3,13 +3,14 @@
 import numpy as np
 
 from . import eskin
+from .selection_values import index_value
 
 
 def taxel_demo(parameters: dict) -> dict:
     parameters = dict(parameters)
     selected = parameters.pop("inspection_channel", None)
     if selected is not None:
-        selected = max(0, min(int(selected), 4))
+        selected = index_value(selected, 'taxel', 5)
     frames = []
     for progress in np.linspace(0, 1, 121):
         load = min(1., float(progress) * 2)
@@ -61,7 +62,7 @@ def pressure_demo(parameters: dict) -> dict:
     size, output = parameters['sparse_size'], parameters['output_size']
     selection = None
     if selected is not None:
-        row, col = [max(0, min(output - 1, int(v))) for v in selected]
+        row, col = [index_value(v, axis, output) for v, axis in zip(selected, ('row', 'col'), strict=True)]
         selection = dict(row=row, col=col, id=f'GRID-N{output:02d}-R{row+1:02d}-C{col+1:02d}',
                          truth=float(result['truth_kpa'][row, col]),
                          reconstruction=float(result['reconstruction_kpa'][row, col]))

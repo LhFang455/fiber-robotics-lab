@@ -12,8 +12,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from fiber_robotics_sim import (
-    demo_views, embedded_view, eskin, eskin_experiments, eskin_visuals, experiments, models, visuals,
-    showcase, thumb_inspector, foot_inspector, shape_inspector, health_inspector, distributed_inspector, skin_inspector, pressure_inspector, dynamic_inspector, taxel_inspector, pressure_comparison, taxel_comparison, skin_comparison, dynamic_comparison,
+    sidebar_design, appearance, user_manual, render_scope, demo_views, embedded_view, eskin, eskin_experiments, eskin_visuals, experiments, models, visuals,
+    showcase, meeting_showcase, selection_values, i18n, i18n_streamlit, thumb_inspector, foot_inspector, shape_inspector, health_inspector, distributed_inspector, skin_inspector, pressure_inspector, dynamic_inspector, taxel_inspector, pressure_comparison, taxel_comparison, skin_comparison, dynamic_comparison,
 )
 
 
@@ -97,14 +97,14 @@ FBG_SIMPLUS_EXAMPLES = {
 }
 
 
+i18n_streamlit.install()
+selection_values.restore_session(st.session_state)
 st.set_page_config(page_title="光纤机器人传感仿真实验室", page_icon="🦾", layout="wide")
 st.markdown("""<style>
 .block-container {max-width: 1450px; padding-top: 2rem; padding-bottom: 3rem;}
-[data-testid="stSidebar"] {background: #101923;}
-[data-testid="stSidebar"] * {color: #e8f1f7;}
-[data-testid="stMetric"] {background: #172a3a; border: 1px solid #315064; border-radius: 12px; padding: 14px; min-height: 112px;}
-[data-testid="stMetric"] * {color: #f5fbff !important;}
-[data-testid="stMetricDelta"] {color: #65d6c3 !important;}
+/* Keep Streamlit's paired foreground/background colors in both themes.
+   Never force all sidebar descendants: inputs, menus and disabled text differ. */
+[data-testid="stMetric"] {border: 1px solid rgba(128,128,128,.35); border-radius: 12px; padding: 14px; min-height: 112px;}
 div.st-key-three_d_grasp_metrics [data-testid="stMetric"] {min-height: 64px; padding: 8px 12px;}
 div.st-key-three_d_grasp_metrics [data-testid="stMetricLabel"] {font-size: .82rem;}
 div.st-key-three_d_grasp_metrics [data-testid="stMetricValue"] {font-size: 1.75rem;}
@@ -206,12 +206,16 @@ def request_navigation(navigation_key: str, label: str) -> None:
 
 def sync_section_navigation(navigation_key: str, widget_key: str) -> None:
     """Copy a user's direct tab click into the stable navigation state."""
-    st.session_state[navigation_key] = st.session_state[widget_key]
+    options = next((sections for domain, sections in LAB_SECTIONS.items() if f"{domain}_navigation" == navigation_key), ())
+    selected = i18n.canonical(st.session_state[widget_key], options)
+    st.session_state[widget_key] = selected
+    st.session_state[navigation_key] = selected
 
 
 def sync_sidebar_navigation(widget_key: str) -> None:
     """Keep the sidebar aligned when the user clicks a top lab directly."""
-    selected = st.session_state[widget_key]
+    selected = i18n.canonical(st.session_state[widget_key], LAB_LABELS)
+    st.session_state[widget_key] = selected
     st.session_state.main_navigation = selected
     st.session_state.sidebar_module_navigation = selected
 
@@ -239,7 +243,7 @@ def tracked_tabs(labels: tuple[str, ...], navigation_key: str):
     callback_args = (widget_key,) if navigation_key == "main_navigation" else (navigation_key, widget_key)
     tabs = st.tabs(labels, default=default, key=widget_key, on_change=callback, args=callback_args)
     st.session_state[navigation_key] = st.session_state[widget_key]
-    return tabs
+    return render_scope.tracked_views(tabs)
 
 
 def select_main_tab(
@@ -261,7 +265,8 @@ def select_sidebar_module() -> None:
 
 
 def home_button() -> None:
-    tab_jump_button(0, "← 返回主页")
+    st.button("← 返回主页", key="tab_jump_0_← 返回主页", on_click=select_main_tab,
+              args=(LAB_LABELS[0],), type="tertiary", width="content")
 
 
 def tab_jump_button(
@@ -278,6 +283,28 @@ def tab_jump_button(
         args=(LAB_LABELS[target_index], section_key, section_label),
         use_container_width=True,
     )
+
+
+def open_meeting_lab(kind: str, params: dict) -> None:
+    """Explicitly load one meeting case into the matching existing model."""
+    target, values = meeting_showcase.lab_state(kind, params)
+    st.session_state.update(values)
+    st.session_state.meeting_enabled = False
+    st.session_state.meeting_return_available = True
+    select_main_tab(*EXPERIMENT_TARGETS[target])
+
+
+def open_meeting_related(section: str) -> None:
+    """Navigate without transferring values between different physical models."""
+    st.session_state.meeting_return_available = True
+    select_main_tab(*EXPERIMENT_TARGETS[section])
+
+
+def return_to_meeting() -> None:
+    st.session_state.meeting_enabled = True
+    st.session_state.meeting_reopen = True
+    st.session_state.meeting_return_available = False
+    select_main_tab(LAB_LABELS[0])
 
 
 def move_showcase(step: int) -> None:
@@ -422,31 +449,39 @@ def reset_guided_route(route_id: str, step_count: int) -> None:
 
 
 with st.sidebar:
+    sidebar_design.render_header()
+    appearance.render()
+    with st.container(key="sidebar_utilities", horizontal=True, gap="medium"):
+        i18n_streamlit.language_switch()
+        user_manual.render_download()
     pending_lab = st.session_state.pop("sidebar_navigation_target", None)
     if pending_lab is not None:
         st.session_state.sidebar_module_navigation = pending_lab
     home_button()
-    st.selectbox(
-        "直接打开实验", list(EXPERIMENT_TARGETS), index=None,
-        placeholder="输入名称查找，或选择实验…",
-        key="quick_experiment", on_change=open_quick_experiment,
-    )
-    current_lab = st.session_state.get("main_navigation", LAB_LABELS[0])
-    current_section = next((
-        st.session_state.get(f"{domain}_navigation", sections[0])
-        for index, (domain, sections) in enumerate(LAB_SECTIONS.items(), start=1)
-        if LAB_LABELS[index] == current_lab
-    ), "")
-    st.caption(f"当前位置：{current_lab}" + (f" / {current_section}" if current_section else ""))
-    with st.expander("按领域浏览", expanded=False):
+    if st.session_state.get("meeting_return_available", False):
+        st.button("返回座谈链路（保留步骤）", key="meeting_return", on_click=return_to_meeting, type="tertiary", width="content")
+    with st.container(key="sidebar_navigation"):
+        st.markdown("### 实验导航")
         st.selectbox(
-            "快速模块导航",
-            LAB_LABELS,
-            key="sidebar_module_navigation",
-            on_change=select_sidebar_module,
+            "直接打开实验", list(EXPERIMENT_TARGETS), index=None,
+            placeholder="输入名称查找，或选择实验…",
+            key="quick_experiment", on_change=open_quick_experiment,
         )
-        st.caption("用于直接跳转 7 个领域实验室；进入后可切换具体实验。")
-    st.divider()
+        current_lab = st.session_state.get("main_navigation", LAB_LABELS[0])
+        current_section = next((
+            st.session_state.get(f"{domain}_navigation", sections[0])
+            for index, (domain, sections) in enumerate(LAB_SECTIONS.items(), start=1)
+            if LAB_LABELS[index] == current_lab
+        ), "")
+        st.caption(f"当前位置：{current_lab}" + (f" / {current_section}" if current_section else ""))
+        with st.expander("按领域浏览", expanded=False):
+            st.selectbox(
+                "快速模块导航",
+                LAB_LABELS,
+                key="sidebar_module_navigation",
+                on_change=select_sidebar_module,
+            )
+            st.caption("用于直接跳转 7 个领域实验室；进入后可切换具体实验。")
     public_defaults = {
         "global_temperature": 0.0,
         "global_noise": 0.0,
@@ -458,26 +493,28 @@ with st.sidebar:
     }
     for key, value in public_defaults.items():
         st.session_state.setdefault(key, value)
-    with st.container(border=True):
+    with st.container(key="sidebar_measurements"):
         st.markdown("### 公共测量条件")
         st.caption("第一次先保持默认值。随后只改温度或噪声，观察哪些实验结果受影响。")
         temperature = st.slider("温度变化 ΔT (°C)", -20.0, 50.0, step=0.5, key="global_temperature", help="相对参考温度的变化；非零温差可用于比较温补前后的误差。")
         noise = st.slider("波长测量噪声 σ (nm)", 0.0, 0.020, step=0.0005, format="%.4f", key="global_noise", help="模拟读数抖动，值越大通常越不稳定；0 表示关闭这项测量噪声。")
-        drift = st.slider("零点漂移 (nm)", 0.0, 0.020, step=0.0005, format="%.4f", key="global_drift")
         sample_rate = st.select_slider("采样率 (Hz)", options=[10, 25, 50, 100, 200], key="global_sample_rate")
-        failed = st.selectbox("模拟失效通道", ["无", "手部 FBG 1", "手部 FBG 2", "手部 FBG 3", "足底区域 1"], key="global_failed_channel")
-        sole_assembly_case = st.selectbox(
-            "可更换足底复装工况（教学设置）",
-            ["正常装配", "压入不足", "单侧错位"],
-            key="sole_assembly_case",
-        )
-        seed = st.number_input("随机种子", min_value=0, max_value=2**32 - 1, step=1, key="global_seed")
+        with st.expander("更多测量设置", expanded=False):
+            drift = st.slider("零点漂移 (nm)", 0.0, 0.020, step=0.0005, format="%.4f", key="global_drift")
+            failed = st.selectbox("模拟失效通道", ["无", "手部 FBG 1", "手部 FBG 2", "手部 FBG 3", "足底区域 1"], key="global_failed_channel")
+            sole_assembly_case = st.selectbox(
+                "可更换足底复装工况（教学设置）",
+                ["正常装配", "压入不足", "单侧错位"],
+                key="sole_assembly_case",
+            )
+            seed = st.number_input("随机种子", min_value=0, max_value=2**32 - 1, step=1, key="global_seed")
+            st.checkbox("平滑过渡动画（2D/3D 手）", value=True, key="smooth_animation")
         def apply_demo_preset() -> None:
             for key, value in public_defaults.items():
                 st.session_state[key] = value
-        st.button("演示预设（恢复公共参数）", key="demo_preset", on_click=apply_demo_preset)
-        st.caption("仅恢复上方公共参数；不重置各页局部参数、手部姿态或任务进度。")
-        st.checkbox("平滑过渡动画（2D/3D 手）", value=True, key="smooth_animation")
+        st.button("演示预设（恢复公共参数）", key="demo_preset", on_click=apply_demo_preset,
+                  type="tertiary", width="content",
+                  help="仅恢复上方公共参数；不重置各页局部参数、手部姿态或任务进度。")
     st.divider()
     st.caption(f"当前公共条件：ΔT {temperature:g} °C · 噪声 {noise:.4f} nm · {sample_rate} Hz · 失效：{failed}")
     st.caption("参数修改后自动计算；场景预设可能同时改变公共条件。")
@@ -707,6 +744,9 @@ with overview_tab:
             "6. **电子皮肤与多模态**：从三轴单元推进到压力场和动态滑移判别。"
         )
         st.info("所有页面均为可解释的教学解析模型。它们适合比较传感规律与算法流程，但真实系统仍须使用封装、温度场、动态载荷和设备标定数据进行验证。")
+    with st.expander("机器人应用座谈 · 可选展示链路", expanded=st.session_state.get("meeting_reopen", False)):
+        meeting_showcase.render(open_meeting_lab, open_meeting_related)
+
 
 with hand_tab:
     @st.fragment
@@ -1267,7 +1307,7 @@ with foot_tab:
         "drift_nm": drift,
     })
     with foot_demo_slot:
-        demo_views.render_demo("foot", {**foot_record["parameters"], "inspection_channel": st.session_state.get("foot_inspector_zone", 0)})
+        demo_views.render_demo("foot", {**foot_record["parameters"], "inspection_channel": foot_inspector.current_zone()})
     foot_results = foot_record["results"]
     zones = np.asarray(foot_results["true_zone_loads_n"], dtype=float)
     estimated_zones = np.asarray(foot_results["estimated_zone_loads_n"], dtype=float)
@@ -1568,7 +1608,7 @@ with calibration_tab:
         tab_jump_button(2, "下一步 → 手部：三维抓取", "hand_navigation", "三维抓取")
 
 with hand_3d_tab:
-    @st.fragment
+    @i18n_streamlit.fragment
     def render_spatial_grasp():
         st.subheader("三维抓取传感：独立接触与 FBG 读数")
         experiment_shortcuts("three-d")
@@ -2346,7 +2386,7 @@ with distributed_tab:
     }
     distributed_record = experiments.run_distributed_experiment(distributed_parameters)
     with distributed_demo_slot:
-        demo_views.render_demo("distributed", {**distributed_parameters, "inspection_index": st.session_state.get("distributed_inspect_index", 0)})
+        demo_views.render_demo("distributed", {**distributed_parameters, "inspection_index": selection_values.spatial_state(st.session_state, distributed_record["results"]["profile_position_mm"])})
     distributed_result, distributed_frame = models.simulate_distributed_mechanism(
         distributed_mode, fiber_length, event_position, event_strength, int(sample_rate)
     )
@@ -2370,10 +2410,10 @@ with distributed_tab:
                 result = models.decimate_distributed_result(result, spatial_spacing)
                 with column:
                     if mode == "φ-OTDR / DAS":
-                        st.plotly_chart(visuals.das_event_figure(result), width="stretch")
+                        st.plotly_chart(visuals.das_event_figure(result), key=f"distributed_compare_{mode}", width="stretch")
                     else:
                         kind = {"Rayleigh/OFDR": "Rayleigh", "Brillouin": "Brillouin", "Raman": "Raman"}[mode]
-                        st.plotly_chart(visuals.distributed_curve_figure(result, kind), width="stretch")
+                        st.plotly_chart(visuals.distributed_curve_figure(result, kind), key=f"distributed_compare_{mode}", width="stretch")
                     st.caption(f"{mode} · 数据质量 {float(frame['quality']) * 100:.0f}%")
         st.markdown(
             "| 机制 | 观测量 | 教学特点 |\n"

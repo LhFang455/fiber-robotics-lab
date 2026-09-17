@@ -16,6 +16,46 @@
     window.addEventListener('message', window.__fiberFrameHeightListener);
   }
   const mount = document.getElementById(config.id);
+  // Reuse unchanged views on an unrelated control rerun.
+  const existing = mount.querySelector('iframe[data-fiber-view]');
+  if (existing && existing.__fiberSource === config.source) {
+    existing.title = config.title;
+    return;
+  }
+  // A shared observer defers WebGL construction for hidden tabs/offscreen models.
+  if (!window.__fiberLazyViews && typeof IntersectionObserver !== 'undefined') {
+    const pending = new Set();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const target = entry.target;
+        if (!entry.isIntersecting || !target.isConnected || typeof target.__fiberSource !== 'string') continue;
+        if (target.src !== target.__fiberSource) target.src = target.__fiberSource;
+        observer.unobserve(target);
+        pending.delete(target);
+      }
+    }, {rootMargin: '160px 0px'});
+    let scheduled = false;
+    const cleanup = new MutationObserver(() => {
+      if (scheduled || pending.size === 0) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        for (const target of pending) {
+          if (!target.isConnected) {
+            observer.unobserve(target);
+            pending.delete(target);
+            delete target.__fiberSource;
+          }
+        }
+      });
+    });
+    cleanup.observe(document.body, {childList: true, subtree: true});
+    window.__fiberLazyViews = {pending, observer};
+  }
+  if (existing && window.__fiberLazyViews) {
+    window.__fiberLazyViews.observer.unobserve(existing);
+    window.__fiberLazyViews.pending.delete(existing);
+  }
   const frame = document.createElement('iframe');
   frame.dataset.fiberView = config.id;
   frame.dataset.autoHeight = String(config.autoHeight);
@@ -27,7 +67,14 @@
   frame.allowFullscreen = true;
   frame.style.cssText = `display:block;width:100%;height:${config.height}px;border:0;`;
   frame.setAttribute('scrolling', 'no');
-  frame.src = config.source;
+  frame.loading = 'lazy';
+  frame.__fiberSource = config.source;
   mount.replaceChildren(frame);
+  if (window.__fiberLazyViews) {
+    window.__fiberLazyViews.pending.add(frame);
+    window.__fiberLazyViews.observer.observe(frame);
+  } else {
+    frame.src = config.source;
+  }
 })();
 </script>

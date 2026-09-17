@@ -19,21 +19,26 @@ def scenes():
     assert not app.exception
     assert not any(x.key == "skin_layers_enabled" for x in app.toggle)
     result = {}
-    for item in app.get("html"):
-        match = re.search(
-            r"data:text/html;charset=utf-8;base64,([A-Za-z0-9+/=]+)", item.proto.body
-        )
-        if not match:
-            continue
-        document = base64.b64decode(match[1]).decode()
-        config = re.search(
-            r'<script id="demo-config" type="application/json">(.*?)</script>',
-            document,
-            re.S,
-        )
-        if config:
-            value = json.loads(config[1])
-            result[value["kind"]] = value
+    # Build scene snapshots through the real navigation; hidden tabs stay unloaded.
+    for scene in ("平衡与步态", "FBG 光学皮肤", "结构健康", "装配校验", "三轴触觉单元",
+                  "稀疏压力重建", "动态滑移与多模态", "连续体形状", "分布式感知"):
+        app.selectbox(key="quick_experiment").set_value(scene).run()
+        assert not app.exception
+        for item in app.get("html"):
+            match = re.search(
+                r"data:text/html;charset=utf-8;base64,([A-Za-z0-9+/=]+)", item.proto.body
+            )
+            if not match:
+                continue
+            document = base64.b64decode(match[1]).decode()
+            config = re.search(
+                r'<script id="demo-config" type="application/json">(.*?)</script>',
+                document,
+                re.S,
+            )
+            if config:
+                value = json.loads(config[1])
+                result[value["kind"]] = value
     return result
 
 

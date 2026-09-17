@@ -4,11 +4,21 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from . import experiments
+from .foot_selection import zone_index
 
 
 ZONES = tuple(dict(id=f"SOLE-{i+1:02d}", channel=i+1,
                    part="前掌" if i < 3 else "脚跟",
                    local=(i % 3 + .45, 1 - i // 3 + .42, 0.)) for i in range(6))
+
+
+def current_zone():
+    """Repair selection before any demo reads it, even without widget metadata."""
+    value = st.session_state.get("foot_inspector_zone", 0)
+    selected = zone_index(value)
+    if not isinstance(value, int) or value != selected:
+        st.session_state.foot_inspector_zone = selected
+    return selected
 
 
 def observation(record, zone):
@@ -80,6 +90,7 @@ def render(record):
     st.markdown("#### 足底区域与通道观察器")
     st.caption("模拟数据 · SOLE-01～03 为前掌，04～06 为脚跟；位置沿用原模型归一化坐标，不代表毫米尺寸或实物封装。")
     st.session_state.setdefault("foot_inspector_zone", 0)
+    current_zone()
 
     def select_zone():
         value = selection_value(st.session_state.get("foot_space_selection", {}))

@@ -1,0 +1,12 @@
+# Only the light palette is customized; Dark and System selection stay native.
+[theme.light]
+backgroundColor = "#EEF1F4"
+secondaryBackgroundColor = "#E2E7EC"
+textColor = "#242B33"
+grayColor = "#505B66"
+
+[theme.light.sidebar]
+backgroundColor = "#E2E7EC"
+secondaryBackgroundColor = "#D6DEE6"
+textColor = "#242B33"
+grayColor = "#505B66"

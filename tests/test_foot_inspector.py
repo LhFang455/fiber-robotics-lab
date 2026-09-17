@@ -42,3 +42,18 @@ def test_inspector_page_selection_and_failure():
     app.selectbox(key='global_failed_channel').set_value('足底区域 1').run()
     assert not app.exception
     assert next(m.value for m in app.metric if m.label == '有效反演载荷') == '无有效观测'
+
+
+def test_english_label_without_any_prior_widget_metadata_recovers_before_demo():
+    app = AppTest.from_file('app.py', default_timeout=60)
+    app.session_state['ui_language'] = 'en'
+    app.session_state['foot_inspector_zone'] = 'SOLE-01 · Forefoot · FBG 1'
+    app.run()
+    assert not app.exception
+    assert app.session_state['foot_inspector_zone'] == 0
+    app.selectbox(key='foot_inspector_zone').set_value(4).run()
+    assert not app.exception
+    assert app.session_state['foot_inspector_zone'] == 4
+    app.button(key='language_toggle').click().run()
+    assert not app.exception
+    assert app.session_state['foot_inspector_zone'] == 4

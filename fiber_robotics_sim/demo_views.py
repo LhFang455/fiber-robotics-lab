@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from . import demo_eskin, demo_extensions, demos, embedded_view
+from . import demo_eskin, demo_extensions, demos, embedded_view, render_scope
 
 
 LINKED_INSPECTORS = {"foot", "skin", "shape", "health", "distributed", "dynamic", "taxel", "pressure"}
@@ -32,7 +32,7 @@ def render_demo(kind: str, parameters: dict) -> None:
     key = f"show_{kind}_demo"
     visible = st.toggle("显示模型", value=True, key=key, help="关闭只隐藏模型，不影响实验计算；随时可重新打开。")
     with display:
-        if visible:
+        if visible and render_scope.visible():
             payload = render_demo_panel(kind, parameters, instance_key=kind)
             current_label = payload.get("current_label", "当前参数")
             st.caption(f"教学模拟 · 点击‘{current_label}’回到本页设置；播放不改写实验参数。")
@@ -50,6 +50,8 @@ def render_demo_panel(
     context: str | None = None,
 ) -> dict:
     """Render one always-visible demo instance and return its generated payload."""
+    if not render_scope.visible():
+        return {}
     payload = dict(_sequence(kind, parameters))
     if context:
         payload["presentation_context"] = context

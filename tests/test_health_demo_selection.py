@@ -29,3 +29,10 @@ def test_selected_channel_mapping_and_diagnosis_unchanged():
         for f in healthy["frames"]
     )
     assert demos.health_demo(p)["inspection_channel"] is None
+
+
+def test_legacy_display_label_at_health_demo_boundary():
+    from fiber_robotics_sim import experiments
+    params = dict(next(iter(experiments.HEALTH_PRESETS.values())))
+    params['inspection_channel'] = 'ARM-N06-01 · 80.0 mm'
+    assert demos.health_demo(params)['inspection_channel'] == 0

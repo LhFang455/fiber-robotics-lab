@@ -3,6 +3,7 @@
 import numpy as np
 
 from . import eskin, experiments, models
+from .selection_values import index_value
 
 
 def distributed_demo(parameters: dict) -> dict:
@@ -11,7 +12,7 @@ def distributed_demo(parameters: dict) -> dict:
     result = experiments.run_distributed_experiment(parameters)['results']
     positions, profile = result['profile_position_mm'], result['profile_value']
     if selected is not None:
-        selected = max(0, min(int(selected), len(positions) - 1))
+        selected = index_value(selected, 'distributed', len(positions), positions=positions)
     background = float(np.median(profile))
     valid = result['localization_valid']
     estimate = result['estimated_event_position_mm'] if valid else None
@@ -123,7 +124,7 @@ def dynamic_demo(parameters: dict) -> dict:
     selected = parameters.pop('inspection_index', None)
     result = eskin.simulate_dynamic_skin_event(**parameters)
     if selected is not None:
-        selected = max(0, min(int(selected), len(result['time_s']) - 1))
+        selected = index_value(selected, 'dynamic', len(result['time_s']))
     peak_ratio = peak_speed = 0.0
     frames = []
     for i, time in enumerate(result['time_s']):

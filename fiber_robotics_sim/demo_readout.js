@@ -23,3 +23,19 @@ function demoViewKey(code, yaw, elevation, defaults) {
 function demoSetLayerVisibility(objects, visible) {
   objects.forEach(object => { object.visible = visible; });
 }
+
+
+// Use real DOM subscripts, including z (which has no Unicode subscript letter).
+function demoMathLabel(element, text) {
+  element.replaceChildren();
+  const pattern = /(?<![A-Za-z0-9_])(?:F[xyz]|S[0-3]|[εσ](?:xx|yy|zz))(?![A-Za-z0-9_])/g;
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    element.append(document.createTextNode(text.slice(cursor, match.index) + match[0][0]));
+    const sub = document.createElement('sub');
+    sub.textContent = match[0].slice(1);
+    element.append(sub);
+    cursor = match.index + match[0].length;
+  }
+  element.append(document.createTextNode(text.slice(cursor)));
+}

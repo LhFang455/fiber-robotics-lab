@@ -28,3 +28,13 @@ def test_selected_zone_phase_and_failed_loads():
     assert "无有效观测" in failed["frames"][-1]["caption"]
     assert args["inspection_channel"] == 2
     assert demos.foot_demo(p)["inspection_channel"] is None
+
+
+def test_display_label_is_normalized_before_demo_generation():
+    p = dict(experiments.FOOT_PRESETS['平地中期'])
+    p['inspection_channel'] = 'SOLE-01 · Forefoot · FBG 1'
+    result = demos.foot_demo(p)
+    assert result['inspection_channel'] == 0
+    assert p['inspection_channel'] == 'SOLE-01 · Forefoot · FBG 1'
+    for label in ('SOLE-05 · Heel · FBG 5', 'SOLE-05 · 脚跟 · FBG 5'):
+        assert demos.foot_demo(dict(p, inspection_channel=label))['inspection_channel'] == 4

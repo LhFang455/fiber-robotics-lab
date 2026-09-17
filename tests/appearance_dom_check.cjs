@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const buttons=['Dark','Light','System'].map(theme=>({dataset:{theme},attrs:{},getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v}}));
+const status={textContent:''};let menu=null,active='System',stored='System',toggles=0,observerCount=0;
+const source={textContent:'英文',disabled:false,click(){toggles++}};
+function node(tag){return {tag,dataset:{},children:[],textContent:'',append(n){this.children.push(n)},querySelector(s){return this.children.find(n=>s==='button'?n.tag==='button':n.dataset.fiberLanguage)},addEventListener(){}};}
+const native={};for(const name of ['System','Light','Dark'])native[name]={getAttribute(){return String(active===name)},click(){active=stored=name}};
+const trigger={getAttribute(){return String(Boolean(menu))},click(){menu=menu?null:node('menu')}};
+const host={dataset:{languageLabel:'语言：英文',fallback:'fallback'},querySelectorAll(){return buttons},querySelector(){return status}};
+const rootAttrs={};let systemDark=false,systemChange;
+const doc={documentElement:{setAttribute(k,v){rootAttrs[k]=v}},body:{},getElementById(){return host},createElement:node,querySelector(s){if(s==='.st-key-language_toggle button')return source;if(s.includes('stMainMenuButton'))return trigger;if(s.includes('stMainMenuPopover'))return menu;for(const name in native)if(s.includes('stMainMenuItem-theme-'+name))return menu?native[name]:null;return null;}};
+const context={document:doc,window:{matchMedia(){return {get matches(){return systemDark},addEventListener(event,fn){systemChange=fn}}}},location:{pathname:'/'},localStorage:{getItem:()=>JSON.stringify(stored)},MutationObserver:class{constructor(){observerCount++}observe(){}},requestAnimationFrame:f=>f(),setTimeout:()=>1,clearTimeout(){}};
+vm.createContext(context);const code=fs.readFileSync(process.argv[2],'utf8');vm.runInContext(code,context);
+assert.equal(buttons[2].attrs['aria-pressed'],'true');buttons[0].onclick();assert(menu);context.window.__fiberAppearance.sync();assert.equal(active,'Dark');assert.equal(menu,null);assert.equal(buttons[0].attrs['aria-pressed'],'true');assert.equal(rootAttrs['data-fiber-light'],'false');
+trigger.click();active=stored='Light';context.window.__fiberAppearance.sync();assert.equal(buttons[1].attrs['aria-pressed'],'true');assert.equal(rootAttrs['data-fiber-light'],'true');const row=menu.children[0];assert.equal(row.querySelector('button').textContent,'语言：英文');context.window.__fiberAppearance.sync();assert.equal(menu.children.length,1);row.querySelector('button').onclick();assert.equal(toggles,1);assert.equal(menu,null);
+vm.runInContext(code,context);assert.equal(observerCount,1);buttons[2].onclick();context.window.__fiberAppearance.sync();assert.equal(active,'System');assert.equal(menu,null);assert.equal(rootAttrs['data-fiber-light'],'true');systemDark=true;systemChange();assert.equal(rootAttrs['data-fiber-light'],'false');systemDark=false;systemChange();assert.equal(rootAttrs['data-fiber-light'],'true');console.log('Theme forwarding, native-to-sidebar sync, language forwarding and singleton checks passed');

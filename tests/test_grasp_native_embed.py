@@ -26,12 +26,15 @@ def test_native_views_receive_updated_pose_and_keep_original_animation():
     assert not app.exception
     def documents():
         return [base64.b64decode(x.proto.src.split(',',1)[1]).decode() for x in app.get('iframe') if x.proto.src.startswith('data:text/html')]
+    assert not documents()  # Homepage leaves hidden grasp views unloaded.
+    app.selectbox(key="quick_experiment").set_value("三维抓取").run()
+    assert not app.exception
     before=documents()
-    assert len(before)==2
+    assert len(before)==1
     app.button(key='three_d_close').click().run()
     assert not app.exception
     after=documents()
-    assert len(after)==2
+    assert len(after)==1
     hand=next(x for x in after if 'bio-hand' in x)
     assert hand != next(x for x in before if 'bio-hand' in x)
     assert 'motionDuration=520' in hand

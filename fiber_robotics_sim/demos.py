@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 
 from . import eskin, experiments, model_assets
+from .foot_selection import zone_index
+from .selection_values import index_value
 
 
 ROOT = Path(__file__).parent
@@ -17,7 +19,7 @@ def foot_demo(parameters: dict) -> dict:
     parameters = dict(parameters)
     selected = parameters.pop("inspection_channel", None)
     if selected is not None:
-        selected = max(0, min(int(selected), 5))
+        selected = zone_index(selected)
     phases = sorted(set(np.linspace(0, 100, 121).tolist() + [float(parameters["phase_percent"])]))
     frames = []
     for phase in phases:
@@ -68,7 +70,7 @@ def skin_demo(parameters: dict) -> dict:
     parameters = dict(parameters)
     selected = parameters.pop("inspection_channel", None)
     if selected is not None:
-        selected = max(0, min(int(selected), parameters["sensor_count"] - 1))
+        selected = index_value(selected, "skin", parameters["sensor_count"])
     width = float(parameters["skin_width_mm"])
     height = float(parameters["skin_height_mm"])
     frames = []
@@ -124,7 +126,7 @@ def shape_demo(parameters: dict) -> dict:
         curvature = float(parameters["curvature_per_m"] * progress)
         result = experiments.run_shape_experiment({**parameters, "curvature_per_m": curvature})["results"]
         if selected is not None:
-            selected = max(0, min(int(selected), len(result["point_error_mm"]) - 1))
+            selected = index_value(selected, "shape", len(result["point_error_mm"]))
         frames.append({
             "selected_error_mm": float(result["point_error_mm"][selected]) if selected is not None else None,
             "progress": float(progress), "curvature": curvature,
@@ -208,7 +210,7 @@ def health_demo(parameters: dict) -> dict:
     parameters = dict(parameters)
     selected = parameters.pop('inspection_channel', None)
     if selected is not None:
-        selected = max(0, min(int(selected), parameters['sensor_count'] - 1))
+        selected = index_value(selected, 'health', parameters['sensor_count'])
     frames = []
     for progress in np.linspace(0, 1, 121):
         severity = float(parameters['anomaly_severity'] * progress)

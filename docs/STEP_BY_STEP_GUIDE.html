@@ -1,0 +1,115 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光纤机器人传感仿真实验室 · 逐步操作手册</title>
+<style>body{margin:0;color:#173047;background:#f4f7fa;font:17px/1.85 system-ui,sans-serif}
+nav{position:fixed;inset:0 auto 0 0;width:260px;padding:24px;overflow:auto;background:#e7eef4}
+nav a{display:block;color:#174e70;text-decoration:none;margin:8px 0;font-size:14px}
+main{max-width:900px;margin-left:310px;padding:32px 48px;background:white}
+h1{font-size:30px}h2{border-top:2px solid #bed7df;padding-top:24px;margin-top:44px;font-size:24px}
+h3{font-size:20px}li{padding:5px 0}code{background:#eef2f5;padding:2px 5px;overflow-wrap:anywhere}
+@media(max-width:850px){nav{position:static;width:auto}main{margin:0;padding:22px}}
+@media print{nav{display:none}main{margin:0;max-width:none;padding:0}body{font-size:11pt;background:white}h2,h3{break-after:avoid}li{break-inside:avoid}@page{margin:18mm}}
+</style><nav aria-label="章节目录"><strong>章节目录</strong><a href="#section-0">1. 打开网站与手册</a><a href="#section-1">2. 先掌握六个操作</a><a href="#section-2">3. 看懂结果，不必先学完公式</a><a href="#section-3">4. 弯曲标定：完成第一份可恢复记录</a><a href="#section-4">4.1 冗余故障诊断</a><a href="#section-5">4.2 指尖接触位置反演</a><a href="#section-6">5. 解调与实验任务：观察滤波和控制</a><a href="#section-7">6. 二维抓取：按状态推进任务</a><a href="#section-8">7. 三维抓取：姿态、抓取与测点</a><a href="#section-9">8. 材质识别：比较同载荷的接触模式</a><a href="#section-10">9. 足底平衡与步态：看载荷如何迁移</a><a href="#section-11">10. 装配校验：比较三种复装工况</a><a href="#section-12">11. 连续体形状：从三芯读数看中心线</a><a href="#section-13">12. 结构健康：定位局部异常</a><a href="#section-14">13. 分布式感知：先做空间采样对照</a><a href="#section-15">14. 偏振与干涉：分别认识三类输出</a><a href="#section-16">15. 数据兼容：不上传文件也能练习</a><a href="#section-17">16. 三轴触觉单元：比较参考校正</a><a href="#section-18">17. FBG 光学皮肤：两触点与合力质心</a><a href="#section-19">18. 稀疏压力重建：比较 16 与 64 个通道</a><a href="#section-20">19. 动态滑移与多模态：在同一时间轴看信号</a><a href="#section-21">20. 模型播放、座谈链路与记录整理</a><a href="#section-22">21. 遇到问题，按这里检查</a><a href="#section-23">无法访问网站</a><a href="#section-24">图表或模型没有显示</a><a href="#section-25">结果与教程不一致</a><a href="#section-26">选择项变灰、改不了</a><a href="#section-27">没找到基线或无法恢复</a><a href="#section-28">切换语言后不确定按钮对应关系</a><a href="#section-29">提交问题时写什么</a><a href="#section-30">22. 做完后的自查</a></nav><main><h1 id="manual-title">光纤机器人传感仿真实验室 · 逐步操作手册</h1>
+<p>适用版本：本地网站，2026-09-15 核对。本文按简体中文界面的名称编写；先完成第 1—3 章，再按需要选择实验。每章可以单独重做，不必一次完成全部实验。</p>
+<p>这份手册讲的是教学仿真操作。页面中的“真实”是模型设定的参考值，不是接入真实机器人的实时测量；基础光纤传感已有实现与应用，机器人关节、肢体、手足的嵌入式感知在本项目中仍属理论与试验探索。电子皮肤是另一类相关研究，不能等同于所有机器人光纤感知。</p>
+<h2 id="section-0">1. 打开网站与手册</h2>
+<ol start="1"><li>如果已经能看到网站，直接跳到第 2 章，不需要安装任何东西。把本手册单独打开，与网站并排放置。</li><li>如果使用已部署的网站，在浏览器地址栏输入项目维护者提供的完整访问地址并回车，不需要在自己的电脑启动 Python。访问地址和端口以实际部署通知为准，本手册不指定固定网址。</li><li>仅当你需要在自己的电脑运行项目时：找到包含 <code>app.py</code> 和 <code>requirements.txt</code> 的项目文件夹，打开终端并切换到该文件夹。可执行 <code>cd &quot;项目文件夹的实际路径&quot;</code>；请将引号内文字替换为自己电脑上的真实路径，不要原样输入占位文字。</li><li>在已经安装依赖的 Python 环境中执行 <code>python -m streamlit run app.py</code>。若使用项目自己的虚拟环境，先激活该环境。没有配置 Python 的使用者，请让项目维护者完成安装；不要把 Python 命令输入网站参数框。</li><li>本机运行时，打开启动终端打印的 Local URL，地址和端口以本次启动输出为准。<code>localhost</code> 只指当前电脑，不能把它发给其他电脑作为访问地址；跨电脑访问请使用维护者提供的部署地址。使用本机服务期间不要关闭启动终端。</li><li>左侧没有菜单时，点页面左上角的侧栏展开图标。若界面为英文，点击 <strong>Chinese (Simplified)</strong>；简体中文界面中的 <strong>英文</strong> 按钮用于切换到英文。</li><li>左侧 <strong>下载使用手册</strong> 可保存本手册。下载后双击 HTML 文件即可离线阅读；浏览器菜单中的“打印”可另存为 PDF。手册不需要联网加载字体或图片。</li></ol>
+<p>外观设置：左侧栏有 <strong>深色／浅色／跟随系统</strong> 三个紧凑按钮；右上角 <strong>⋮</strong> 菜单也保留同一套主题选项（Dark／Light／System）。两处改变的是同一项设置。中英切换既可在左侧操作，也可在右上角菜单底部操作。三维模型和部分专业图表使用独立底色；主题与语言切换不改变实验参数。</p>
+<p>完成检查：能看到 <strong>① 系统总览</strong>，左侧能找到 <strong>直接打开实验</strong>。如果网址打不开，先处理第 21 章的“无法访问”，不要继续点击实验。</p>
+<h2 id="section-1">2. 先掌握六个操作</h2>
+<ol start="1"><li><strong>进入实验</strong>：点左侧 <strong>直接打开实验</strong>，选择本章指定名称，例如 <strong>连续体形状</strong>。网站会自动定位到对应的大模块和子页。选择框随后清空是正常现象，它是快捷入口，不是当前实验的参数。</li><li><strong>输入数值</strong>：拖动滑杆到目标值；要精调时点选滑杆后用方向键。若当前浏览器允许编辑数字，可点击数字输入。改变参数后会自动计算，不另设“提交”按钮。一次改一个参数，等图表稳定再操作下一项。</li><li><strong>载入场景</strong>：先从“示例实验”或“推荐实验场景”选一个名字，再点击旁边的“载入……”按钮。只选名称不等于已经载入。载入场景可能同时更新左侧公共条件，以页面说明为准。</li><li><strong>保存基线</strong>：先得到第一组结果，点击本页 <strong>保存……基线 A</strong>。之后的参数修改形成当前 B，A 保持不变。再次点击保存会覆盖 A；想保留旧 A，先下载记录。</li><li><strong>查看和导出</strong>：点页首 <strong>跳到记录与导出 ↓</strong>。它只在本页滚动，不改变输入。记录区的 <strong>返回本页操作 ↑</strong> 用于回到前方控制区。</li><li><strong>恢复</strong>：左侧 <strong>演示预设（恢复公共参数）</strong> 只恢复公共测量条件；本页重置按钮只负责页面说明的局部参数。最容易复现本手册的方法，是每次重新载入本章指定场景，再核对指定值。</li></ol>
+<p>左侧的温度变化 ΔT、波长噪声、零点漂移、模拟失效通道、随机种子属于公共条件。电子皮肤等页面还可能有自己的温度与噪声参数，必须按本章使用指定控件，不要把同名量混用。</p>
+<p>侧栏顶部的主题、语言与手册是紧凑辅助操作。常用的温度、噪声和采样率直接显示；零点漂移、模拟失效通道、足底复装工况、随机种子及动画开关在 <strong>更多测量设置</strong> 中，点击展开后即可操作。</p>
+<p>本手册的“公共准备”统一指：点击左侧 <strong>演示预设（恢复公共参数）</strong>，再把 <strong>温度变化 ΔT (°C)</strong> 设为 <strong>0</strong>、<strong>波长测量噪声 σ (nm)</strong> 设为 <strong>0</strong>、展开 <strong>更多测量设置</strong>，将 <strong>零点漂移 (nm)</strong> 设为 <strong>0</strong>、<strong>模拟失效通道</strong> 选 <strong>无</strong>、<strong>随机种子</strong> 设为 <strong>17</strong>。采样率在需要时由各章指定。</p>
+<h2 id="section-2">3. 看懂结果，不必先学完公式</h2>
+<p><strong>设定值／真实值／参考值</strong>：你输入给教学模型的条件。<strong>测量读数</strong>：模型生成的波长、电容等信号。<strong>反演值／估计值</strong>：利用信号算回来的角度、载荷或位置。</p>
+<p><strong>误差</strong>是估计和参考的差异；有符号误差可能为负，绝对误差不会为负。MAE 是平均绝对误差，RMSE 会更突出较大的偏差。这些量通常越小越好，但只能在同一任务、同一单位和可比条件下比较。</p>
+<p><strong>温补</strong>是扣除温度造成的信号变化。<strong>噪声</strong>是模拟读数扰动；相同参数与相同随机种子下结果通常可复现，不会因为一直等待就不断刷新。<strong>通道</strong>是一个测量读数的来源，不一定对应一个独立传感器。</p>
+<p>单位速查：N 是力；mm 是长度；nm 是波长长度；MPa/kPa 是压力或应力；Hz 是每秒采样次数；με 是微应变；pF 是电容。曲率 1/m 越大通常弯得越明显；曲率不是角度。MCP/PIP/DIP/IP 是手指关节名称。</p>
+<p><strong>CoP</strong> 是压力中心，可理解为载荷分布的合力作用位置，不是载荷最大的那个点。<strong>不可反演、缺测、无有效定位</strong>表示当前条件不支持可靠输出，不应当抄成数值 0。</p>
+<h2 id="section-3">4. 弯曲标定：完成第一份可恢复记录</h2>
+<p>入口：左侧 <strong>直接打开实验 → 弯曲标定与诊断</strong>；完整路径为 <strong>② FBG 基础与解调 → 弯曲标定与诊断</strong>。</p>
+<ol start="1"><li>完成第 2 章的公共准备。找到 <strong>示例实验</strong>，选 <strong>理想标定</strong>，点击 <strong>载入示例</strong>。</li><li>核对 <strong>真实弯曲角 (°)</strong> 为 <strong>45</strong>。几何与连接参数应为长度 <strong>80 mm</strong>、偏置 <strong>1 mm</strong>、连接方式 <strong>嵌入式</strong>；这些值由示例载入，不必逐个重填。</li><li>查看未温补角、温补反演／融合角及读数图。理想零噪声条件下，估计应接近 45°，允许末位舍入误差。</li><li>点击本页 <strong>保存当前为基线 A</strong>（已有基线时按钮为 <strong>用当前结果更新基线 A</strong>）。A/B 区域应出现对照内容。保持真实角度 45°不变。</li><li>把左侧 <strong>温度变化 ΔT (°C)</strong> 改为 <strong>20</strong>，不要再载入理想标定。观察未温补结果偏离参考值，而温补结果仍接近参考值；确认变化条件列表中出现温差变化。</li><li>点击 <strong>跳到记录与导出 ↓</strong>，先点击 <strong>下载可恢复记录 JSON</strong>，再点击 <strong>下载中文实验摘要</strong>。文件分别用于恢复和阅读，不要把摘要 TXT 上传到 JSON 导入框。</li><li>回到控制区，把真实角度改为 <strong>60</strong>，确认页面结果已改变。然后在 <strong>选择实验记录 JSON（最大 128 KB）</strong> 中上传刚才的 JSON，点击 <strong>导入参数并替换基线 A</strong>。</li><li>核对当前角度恢复为 <strong>45</strong>、温差恢复为 <strong>20</strong>，基线 A 仍为此前理想条件。这才完成一次“保存—修改—恢复”。</li></ol>
+<p>完成记录：写下温补前后角度与误差，并注明温差从 0 改为 20°C。若看不到 A/B，先确认点过保存；若反演不可用，重新载入理想标定，检查偏置不是 0、失效通道为“无”。结束时重新载入 <strong>理想标定</strong>。</p>
+<h3 id="section-4">4.1 冗余故障诊断</h3>
+<ol start="1"><li>留在本页，向下找到冗余通道实验。把 <strong>冗余通道真实弯曲角 (°)</strong> 设为 <strong>45</strong>，<strong>故障类型</strong> 设为 <strong>无</strong>；先看四路读数和估计结果。</li><li>把 <strong>故障通道</strong> 设为 <strong>2</strong>，再把 <strong>故障类型</strong> 改为 <strong>断纤</strong>。检查缺失／故障通道提示和其余通道的估计，不要把缺失值当作零应变。</li><li>将故障类型改回 <strong>无</strong>，核对四路正常显示。此处的故障类型是本实验控件，不是左侧的“模拟失效通道”。</li></ol>
+<h3 id="section-5">4.2 指尖接触位置反演</h3>
+<ol start="1"><li>留在本页，找到接触实验。设 <strong>真实接触位置 (mm)</strong> 为 <strong>35</strong>、<strong>真实法向力 (N)</strong> 为 <strong>3</strong>、<strong>封装传力宽度 (mm)</strong> 为 <strong>10</strong>。</li><li>观察读数峰分布、真实接触位置与估计位置。把位置从 35 改为 <strong>50</strong>，保持力和宽度不变，查看峰值向新的位置移动。</li><li>点击 <strong>下载当前接触读数 CSV</strong>。这份文件属于接触实验，不是上一节单指标定的恢复记录。把位置改回 35 即可重复本节。</li></ol>
+<h2 id="section-6">5. 解调与实验任务：观察滤波和控制</h2>
+<p>入口：<strong>直接打开实验 → 解调与实验任务</strong>。</p>
+<ol start="1"><li>在 <strong>推荐链路实验</strong> 选择 <strong>阈值附近噪声</strong>，点击 <strong>载入链路场景</strong>。</li><li>核对链路真实弯曲角 <strong>35°</strong>、链路波长噪声 <strong>0.020 nm</strong>、移动平均窗口 <strong>1</strong>、闭合控制阈值 <strong>35°</strong>，左侧采样率 <strong>100 Hz</strong>、温差 <strong>0°C</strong>。</li><li>点击 <strong>保存当前为链路基线 A</strong>。查看原始、滤波、温补后的三条波长曲线，以及反演弯曲角与控制输出。</li><li>只把 <strong>移动平均滤波窗口（采样点）</strong> 改为 <strong>15</strong>。比较曲线的波动和响应变化。窗口大并不代表所有性能都变好，平滑与响应速度存在取舍。</li><li>向下找到 <strong>实验任务</strong>，选择 <strong>弯曲标定与温补</strong>，阅读对应任务说明，再点击 <strong>下载当前实验报告</strong>。报告中有其他模块的当前状态；仅打开这个任务不会替你完成其他实验。</li><li>重新载入 <strong>阈值附近噪声</strong> 可回到本节起点。不要期待模拟控制输出真的驱动硬件。</li></ol>
+<h2 id="section-7">6. 二维抓取：按状态推进任务</h2>
+<p>入口：<strong>直接打开实验 → 二维抓取</strong>。先完成公共准备。</p>
+<ol start="1"><li>在“指令”区先点击 <strong>松开</strong>，观察手部张开；点击 <strong>开始二维寻找与抓取任务</strong>。</li><li>读取 <strong>二维任务状态</strong>，点击一次本页的 <strong>执行下一步</strong>，等待更新后再看状态。随后仍按“一次点击、一次查看”的方式推进。</li><li>经过寻找、对准、FBG 抓取验证、搬运、松开放置直到完成。只有抓取验证满足条件时物体才会随手移动；外观接触不等于抓稳。</li><li>若出现 <strong>抓取失败</strong>，按钮会显示 <strong>重新对准目标</strong>，点它再按状态继续。若反复失败，检查公共失效通道是“无”、噪声为 0；不要在任务中同时拖动多个关节试图强行跳过验证。</li><li>任务中有些姿态控件会变灰，这是防止手动输入与任务步骤冲突。完成后用 <strong>松开</strong> 或 <strong>放下饮料罐</strong> 解除物体绑定。</li><li>点击 <strong>跳到记录与导出 ↓</strong>，点击 <strong>下载二维抓取 FBG 读数 CSV</strong> 和 <strong>下载二维抓取实验报告</strong>。记录抓取是否成功、哪些接触通道参与，而不是只保存一张手部图片。</li></ol>
+<p>完成检查：物体只在满足模型抓取判据后进入搬运，松开后不再跟随。任务失败也是有效结果；本文不保证任意手动改动后的姿态都能抓取成功。</p>
+<h2 id="section-8">7. 三维抓取：姿态、抓取与测点</h2>
+<p>入口：<strong>直接打开实验 → 三维抓取</strong>。先完成公共准备。</p>
+<ol start="1"><li>点击 <strong>恢复三维初始姿态</strong>。再依次点击 <strong>三维一键握拳</strong>、<strong>三维张开手</strong>，确认模型随指令改变。</li><li>点击 <strong>开始三维寻找与抓取任务</strong>。读取任务状态后，逐次点击本页 <strong>执行下一步</strong>，每次等待页面更新。</li><li>如果变成 <strong>抓取失败</strong>，点击 <strong>重新对准目标</strong>；若持续失败，恢复初始姿态并检查公共测量条件，再重新开始。不要把“一键握拳”当成“抓取成功”的确认键。</li><li>完成后在 <strong>查看哪个部位的通道</strong> 中选 <strong>拇指</strong>，查看对应力、波长和状态；再选择 <strong>食指</strong>，比较同一姿态下不同部位读数。</li><li>打开 <strong>打开拇指测点观察器</strong>，查看 MCP/IP 两处测点。旋转视角只改变观察方向，不会改变实验关节角。需要重现操作时，以控件角度和读数为准。</li><li>在记录与导出区点击 <strong>下载三维抓取 FBG 读数 CSV</strong> 和 <strong>下载三维抓取实验报告</strong>。最后点击 <strong>恢复三维初始姿态</strong>。如果任务仍未完成，先按本页任务状态结束或重试；不要靠刷新浏览器来保存结果。</li></ol>
+<p>完成检查：能区分姿态命令、接触读数和抓取判定。三维模型是教学展示，不代表真实关节光纤系统已经量产部署。</p>
+<h2 id="section-9">8. 材质识别：比较同载荷的接触模式</h2>
+<p>入口：<strong>直接打开实验 → 材质识别</strong>。先完成公共准备。</p>
+<ol start="1"><li>在 <strong>推荐实验场景</strong> 选择 <strong>标准海绵</strong>，点击 <strong>载入触觉场景</strong>。核对握持力 <strong>5 N</strong>、接触面积 <strong>35%</strong>、模式扰动 <strong>0</strong>；场景也会设置公共温差和波长噪声为 0。</li><li>查看目标材质、识别结果、各类别概率和六路接触分布。理想模板下识别应与选定材质一致。</li><li>点击 <strong>保存当前为触觉基线 A</strong>。改选 <strong>硬块对照</strong> 并点击载入，比较相同握持力下接触分布与分类结果。</li><li>再载入 <strong>高扰动薄板</strong>，查看类别间隔及重复识别相关结果。它同时改变了材质和扰动条件，只用于认识受扰动的情形；不能用它单独证明某个噪声参数的影响。</li><li>在记录与导出区点击 <strong>下载触觉实验 CSV</strong> 和 <strong>下载触觉实验报告</strong>。重做时载入 <strong>标准海绵</strong>。如果结果缺测，先检查左侧失效通道；载入材质场景并不等于清除了所有公共故障设置。</li></ol>
+<p>结果含义：这是预设接触模式的分类，不是通过这张图测出了材料真实弹性模量，也不保证对任意未知材料有效。</p>
+<h2 id="section-10">9. 足底平衡与步态：看载荷如何迁移</h2>
+<p>入口：<strong>直接打开实验 → 平衡与步态</strong>。先完成公共准备。</p>
+<ol start="1"><li>选择 <strong>平地中期</strong> 并点击 <strong>载入足底场景</strong>。核对地面 <strong>平地</strong>、载荷 <strong>180 N</strong>、步态相位 <strong>55%</strong>、状态 <strong>支撑期</strong>。</li><li>点击 <strong>保存当前为足底基线 A</strong>。查看六区载荷、真实与估计 CoP、可靠性提示。</li><li>只把 <strong>步态相位 (%)</strong> 改为 <strong>10</strong>，观察脚跟区域；再改为 <strong>90</strong>，观察前掌区域。两次均保持载荷 180 N 和支撑期不变。</li><li>在下方区域观察器选择一个 SOLE 通道，核对空间图、曲线及选中读数。上方动画可能停在其他演示帧，点击模型的“当前参数”后再与下方结果比较。</li><li>把相位恢复为 <strong>55</strong>，将 <strong>当前状态</strong> 改为 <strong>摆动期</strong>。观察有效载荷、CoP 可靠性，不要因为载荷输入仍为 180 N 就认为支撑状态没有变化。</li><li>恢复 <strong>支撑期</strong>，把左侧 <strong>模拟失效通道</strong> 改为 <strong>足底区域 1</strong>。检查缺测和估计变化；真实载荷不会因传感器失效而消失。</li><li>点击 <strong>下载足底实验 CSV</strong> 和 <strong>下载足底实验报告</strong>，再把失效通道改回 <strong>无</strong>，重新载入 <strong>平地中期</strong>。</li></ol>
+<p>完成记录：保存相位 10%、90% 的观察，以及摆动期／失效时的可靠性说明。CoP 不是脚底某个最大峰值点。</p>
+<h2 id="section-11">10. 装配校验：比较三种复装工况</h2>
+<p>入口：<strong>直接打开实验 → 装配校验</strong>。先完成公共准备。</p>
+<ol start="1"><li>在 <strong>选择复装工况</strong> 中选 <strong>正常装配</strong>，查看工作光栅、参考光栅、残差和预测类别。</li><li>模型若处于拆分帧，点“当前参数”查看就位后的结果；演示早期尚未就位而没有读数不是传感故障。</li><li>将工况改为 <strong>压入不足</strong>，记录平均基线残差与预测结果；再改为 <strong>单侧错位</strong>，记录左右差异与预测结果。</li><li>在后面的验证参数区，保持 <strong>每工况仿真样本数 100</strong>、<strong>装配筛查波长噪声 0.002 nm</strong>，查看混淆矩阵。矩阵用于显示哪些设定工况可能混淆，不是实物合格率。</li><li>把 <strong>参考光栅相对温差 (°C)</strong> 从 <strong>0</strong> 改为 <strong>2</strong>，观察参考匹配对筛查的影响，随后恢复为 <strong>0</strong>。</li><li>点击 <strong>下载装配验证参数摘要</strong>，保留工况和假设参数。结束时把 <strong>选择复装工况</strong> 恢复为 <strong>正常装配</strong>。</li></ol>
+<p>本页按空载复装筛查理解；“比较用使用载荷”用于讨论工作载荷干扰，不能把有载情况下的读数直接作为空载装配验收。密封压缩与循环保持率图使用假设参数，不是防水等级或寿命认证。</p>
+<h2 id="section-12">11. 连续体形状：从三芯读数看中心线</h2>
+<p>入口：<strong>直接打开实验 → 连续体形状</strong>。先完成公共准备。</p>
+<ol start="1"><li>选择 <strong>理想恒曲率</strong>，点击 <strong>载入形状场景</strong>。核对曲率 <strong>8 1/m</strong>、方向 <strong>35°</strong>、已知扭转率 <strong>0 1/m</strong>、长度 <strong>150 mm</strong>、芯间温差 <strong>0°C</strong>。</li><li>查看参考中心线与重建中心线，以及整体误差和末端误差；理想条件下应很接近。点击 <strong>保存当前为形状基线 A</strong>。</li><li>选择 <strong>芯间温差对照</strong>，点击 <strong>载入形状场景</strong>。它把芯间温差设为 <strong>8°C</strong>，比较误差变化；不要只改左侧公共温差来代替芯间温差。</li><li>在芯通道观察器选择 CORE-01，再选其他芯，查看读数差异。在沿程节点观察器选择不同位置，核对局部误差；S-080 等节点是计算采样位置，不是第 80 枚真实传感器。</li><li>载入 <strong>扭转形状</strong>，查看非平面形态。已知扭转率 <strong>12 1/m</strong> 是重建使用的先验输入，不代表仅凭三芯读数独立识别出了任意扭转。</li><li>点击 <strong>下载当前多芯光纤读数 CSV</strong>，并在记录区点击 <strong>下载形状重建 CSV</strong> 和 <strong>下载形状重建报告</strong>。结束时重新载入 <strong>理想恒曲率</strong>。</li></ol>
+<p>如果两条线几乎重合，这是理想条件下的正常结果；整体误差和末端误差反映不同方面，不必数值相等。</p>
+<h2 id="section-13">12. 结构健康：定位局部异常</h2>
+<p>入口：<strong>直接打开实验 → 结构健康</strong>。先完成公共准备。</p>
+<ol start="1"><li>选 <strong>健康基线</strong>，点击 <strong>载入健康场景</strong>。核对机械臂载荷 <strong>80 N</strong>、异常程度 <strong>0</strong>、阵列 <strong>6 个测点</strong>。没有有效异常定位是正常现象。</li><li>点击 <strong>保存当前为健康基线 A</strong>。载入 <strong>局部异常</strong>，核对异常位置 <strong>320 mm</strong>、程度 <strong>0.7</strong>。</li><li>查看异常响应、估计位置／定位区间。选择 ARM-N06-01 等测点查看沿构件的读数；名称末尾的 mm 是位置，不是测点序号。</li><li>依次载入 <strong>稀疏阵列对照</strong>、<strong>高密度阵列对照</strong>，比较 4 点与 8 点采样的定位差异。它们保持异常位置和程度一致。</li><li>在记录区点击 <strong>下载健康监测 CSV</strong> 和 <strong>下载健康监测报告</strong>；重新载入 <strong>健康基线</strong> 回到起点。若所有场景都没有异常响应，核对是否真的按过载入按钮，并检查载荷与异常程度。</li></ol>
+<p>更多测点通常提高空间描述能力，但不等于连续分布式测量，也不构成结构安全判定。</p>
+<h2 id="section-14">13. 分布式感知：先做空间采样对照</h2>
+<p>入口：<strong>直接打开实验 → 分布式感知</strong>。先完成公共准备。</p>
+<ol start="1"><li>在推荐场景中选 <strong>Rayleigh 局部应变</strong>，点击 <strong>载入分布式场景</strong>。核对光纤长度 <strong>300 mm</strong>、事件位置 <strong>140 mm</strong>、幅值 <strong>600</strong>、空间间隔 <strong>2 mm</strong>。</li><li>查看曲线峰值附近的位置与定位结果，点击 <strong>保存当前为分布式基线 A</strong>。</li><li>只把 <strong>空间采样间隔 (mm)</strong> 改为 <strong>40</strong>，比较采样点、峰值和定位误差。采样变粗可能漏过峰顶；一次结果改善或不变也不代表粗采样更优。</li><li>载入 <strong>DAS 振动事件</strong>，查看时空热图，核对采样率 <strong>100 Hz</strong>。模型振动固定为 60 Hz，因此该设置存在采样混叠风险；看见波形不等于正确还原频率。可在公共采样率中选择更高的可用值作比较。</li><li>载入 <strong>Brillouin 应变温度</strong>，观察应变和温度共同影响频移。此场景的两个源位置由模型固定，事件位置滑杆不会平移这两个源。</li><li>载入 <strong>Raman 局部温升</strong>，观察温度曲线。Raman 的幅值解释与应变模式不同；先按预设读取单位，不跨机制直接比较数字大小。</li><li>在记录与导出区点击 <strong>下载分布式实验 CSV</strong> 和 <strong>下载分布式实验报告</strong>，最后重新载入 <strong>Rayleigh 局部应变</strong>。</li></ol>
+<p>如果需要只评价空间分辨，完成前 3 步即可；后 4 步用于认识不同机制，不应把它们合成一次单变量实验。</p>
+<h2 id="section-15">14. 偏振与干涉：分别认识三类输出</h2>
+<p>入口：<strong>直接打开实验 → 偏振与干涉</strong>。先完成公共准备。</p>
+<ol start="1"><li>选 <strong>偏振基线</strong>，点击 <strong>载入光学场景</strong>。核对应力、扭转、角速度、压力和公共温差均为 0，初始腔长 <strong>28 μm</strong>。</li><li>点击 <strong>保存当前为光学基线 A</strong>。只把 <strong>横向应力 (MPa)</strong> 改为 <strong>120</strong>，看 Stokes 参数 S₁/S₂/S₃ 和偏振图的变化。</li><li>重新载入 <strong>偏振基线</strong>，只把 <strong>角速度 (°/s)</strong> 改为 <strong>90</strong>，查看 Sagnac 相位差；它是旋转响应，不是同一条偏振图的另一个坐标。</li><li>再次载入 <strong>偏振基线</strong>，只把 <strong>EFPI 压力 (MPa)</strong> 改为 <strong>0.8</strong>，查看腔长变化与光谱相关结果。</li><li>上方演示有机制选择器，分别选择偏振、Sagnac 或 EFPI，与当前所研究输出对应；演示选择器只切换展示机制，不自动替你设置应力、角速度和压力。</li><li>本页没有独立下载按钮。保持当前参数，在左侧 <strong>直接打开实验</strong> 选择 <strong>解调与实验任务</strong>，不要点击载入链路场景；向下将 <strong>实验任务</strong> 选为 <strong>偏振与干涉传感</strong>，点击 <strong>下载当前实验报告</strong>。再从左侧返回 <strong>偏振与干涉</strong>，重新载入 <strong>偏振基线</strong>。</li></ol>
+<p>完成检查：能指出三个独立输入分别对应哪类输出。它们不是串接成一条的同一传感链。</p>
+<h2 id="section-16">15. 数据兼容：不上传文件也能练习</h2>
+<p>入口：<strong>直接打开实验 → 数据兼容</strong>。本节不要求安装外部 FBG-SimPlus。</p>
+<ol start="1"><li>若上传框已有文件，先用上传控件的移除按钮清除它。上传内容优先于内置示例，否则可能一直看到旧文件结果。</li><li>在 <strong>内置数据练习</strong> 选 <strong>标准空白八列</strong>，点击 <strong>载入内置八列示例</strong>。应看到通过格式检查、<strong>2 个采样点</strong>，以及各列数据图。</li><li>在记录区下载标准化文本，保留文件内容。此时只是完成了八列数据检查，没有运行外部工具的光谱仿真。</li><li>选择 <strong>CSV 含表头</strong>，再次点击载入。示例会按自身设置跳过一行表头，预期通过并识别为 CSV。</li><li>选择 <strong>列数不足（应失败）</strong> 并载入，确认页面明确拒绝；再载入 <strong>位置重复（应失败）</strong>，确认也拒绝。它们是练习用错误数据，不是网站坏了。</li><li>若要尝试真实文件，先点击 <strong>下载通用八列文本模板</strong>。使用 UTF-8 的 TXT/DAT/CSV，依次放置位置、三个应变分量、三个应力分量、温度；保持位置严格递增。</li><li>上传自己的文件，在 <strong>输入分隔符</strong> 选实际格式，并将 <strong>跳过文件开头行数</strong> 设为实际表头／元数据行数。检查通过后再下载标准化文本。字段单位按本页说明核对，格式通过不等于单位和物理模型正确。</li><li>完成后移除上传文件，重新载入 <strong>标准空白八列</strong>。需要外部光谱仿真时再展开本页完整安装说明，不必为了使用本网站而安装第二套软件。</li></ol>
+<h2 id="section-17">16. 三轴触觉单元：比较参考校正</h2>
+<p>入口：<strong>直接打开实验 → 三轴触觉单元</strong>。⑦ 大模块顶部有四个子页共用的 <strong>电子皮肤场景预设</strong>。</p>
+<ol start="1"><li>选择 <strong>三轴温漂校正</strong>，点击 <strong>载入场景</strong>。页面会定位到三轴触觉单元。</li><li>核对 Fₓ <strong>2 N</strong>、Fᵧ <strong>−1.5 N</strong>、Fz <strong>8 N</strong>、曲率 <strong>3 1/m</strong>、基底应变 <strong>1‰</strong>、触觉单元温度 <strong>38°C</strong>、电容噪声 <strong>0.01 pF</strong>、参考结构匹配度 <strong>0.98</strong>。Fz 在页面显示为下标形式。</li><li>查看主动、参考和校正信号，再查看未校正／校正力与误差；负的切向力表示方向相反，不表示数据无效。</li><li>点击 <strong>保存三轴单元基线 A</strong>。只把 <strong>参考结构匹配度</strong> 改为 <strong>0.80</strong>，比较校正后的误差。使用本页的触觉温度，不要用侧栏 ΔT 替代它。</li><li>在通道观察器选择一个电容通道，查看它对三轴反演的贡献；通道编号 C1 是标识符，不是一个力分量。</li><li>点击 <strong>下载三轴单元 CSV</strong> 和 <strong>下载三轴单元报告</strong>。重新载入 <strong>三轴温漂校正</strong> 回到起点。</li></ol>
+<p>结果含义：参考结构越匹配，越有机会抵消共模干扰；具体是否改善看本次误差，不预设任何输入下校正都会变好。</p>
+<h2 id="section-18">17. FBG 光学皮肤：两触点与合力质心</h2>
+<p>入口：<strong>直接打开实验 → FBG 光学皮肤</strong>。</p>
+<ol start="1"><li>在 <strong>电子皮肤场景预设</strong> 选 <strong>双点光学触觉</strong>，点击 <strong>载入场景</strong>。</li><li>核对 8 个 FBG、接触模式 <strong>双点</strong>、皮肤 <strong>80×60 mm</strong>；接触 1 为 <strong>(24,30) mm、6 N</strong>，接触 2 为 <strong>(58,22) mm、4 N</strong>。</li><li>查看两个输入接触点、合力／估计质心和各通道响应，点击 <strong>保存光学皮肤基线 A</strong>。</li><li>只将 <strong>接触 2：载荷 (N)</strong> 从 <strong>4</strong> 改为 <strong>8</strong>。观察合力质心向第二个触点方向移动；不要把这个质心当作系统独立识别出的两个接触点。</li><li>在 FBG 通道观察器选择不同通道，查看对应感受野、温补波长与贡献。再把 <strong>接触模式</strong> 改为 <strong>单点</strong>，确认第二触点控件变为不可编辑，理解单点与双点的不同输入。</li><li>点击 <strong>下载光学皮肤 CSV</strong> 和 <strong>下载光学皮肤报告</strong>。重新载入 <strong>双点光学触觉</strong> 恢复。</li></ol>
+<p>若某个触点坐标不能输入，先检查皮肤宽度／高度；坐标不能超出当前皮肤尺寸。感受野图不是显微结构的实测图。</p>
+<h2 id="section-19">18. 稀疏压力重建：比较 16 与 64 个通道</h2>
+<p>入口：<strong>直接打开实验 → 稀疏压力重建</strong>。</p>
+<ol start="1"><li>在 <strong>电子皮肤场景预设</strong> 选择 <strong>稀疏双点重建</strong>，点击 <strong>载入场景</strong>。</li><li>核对压力场 <strong>双点接触</strong>、稀疏采样 <strong>4×4</strong>、输出网格 <strong>16×16</strong>、峰值 <strong>80 kPa</strong>、核插值带宽 <strong>0.16</strong>、噪声 <strong>0.5 kPa</strong>。</li><li>查看真实压力场、稀疏采样位置、重建压力场和误差图，点击 <strong>保存压力重建基线 A</strong>。</li><li>只把 <strong>稀疏采样网格</strong> 改为 <strong>8×8</strong>。保持输出仍为 16×16。比较峰值、质心、总载荷及误差指标；图更平滑不等于所有误差都更小。</li><li>在节点观察器选择一个行列位置，核对该位置的真实压力、重建压力及邻近采样贡献。行列位置表示网格节点，不等于每个节点都有硬件通道。</li><li>点击 <strong>下载压力重建 CSV</strong> 和 <strong>下载压力重建报告</strong>。重新载入 <strong>稀疏双点重建</strong> 恢复。</li></ol>
+<p>4×4=16 个采样通道，8×8=64 个采样通道；输出 16×16=256 个计算位置。单独把输出网格调密不会增加真实采样信息。</p>
+<h2 id="section-20">19. 动态滑移与多模态：在同一时间轴看信号</h2>
+<p>入口：<strong>直接打开实验 → 动态滑移与多模态</strong>。</p>
+<ol start="1"><li>在 <strong>电子皮肤场景预设</strong> 选 <strong>即将滑移</strong>，点击 <strong>载入场景</strong>。核对 100 Hz、4 秒、法向力 12 N、滑移剪切比阈值 0.35、初始温度 25°C、相对噪声 0.01、重复次数 50。</li><li>查看法向力、剪切比、质心速度和温度曲线，以及风险判据。点击 <strong>保存动态事件基线 A</strong>。</li><li>只将 <strong>动态事件</strong> 改为 <strong>稳定按压</strong>，比较事件曲线与告警状态。告警依赖多个条件，不是只看法向力高低。</li><li>在时刻／通道观察器中选一个时刻，查看同步读数；上方播放按记录时间推进，不是持续接收实时传感器数据。</li><li>在顶部载入 <strong>热物体</strong>，观察温度上升与稳定接触。该预设还改变采样率和目标力，因此用于认识热事件，不把它与上一步的差异全部归因于温度。</li><li>点击 <strong>下载动态事件 CSV</strong> 和 <strong>下载动态事件报告</strong>。重新载入 <strong>即将滑移</strong> 恢复。</li></ol>
+<p>若要研究阈值本身，使用页面提供的“固定记录”对照区域：本页主模型部分预设会随阈值重新生成剪切输入，直接拖主阈值不等于对同一份记录重新判定。重复试验告警率是模型与噪声设置下的结果，不是实机可靠性认证。</p>
+<h2 id="section-21">20. 模型播放、座谈链路与记录整理</h2>
+<ol start="1"><li>每个实验的 <strong>显示模型</strong> 开关只控制演示，不关闭计算。打开后若模型停着，点 <strong>播放演示</strong>；再点一次暂停。想逐帧检查时拖动进度条。</li><li>需要与下方当前实验结果对照时，点模型的 <strong>当前参数</strong>。旋转、复位视角、全屏都只影响观看；不要从放大后的几何外观直接量取真实尺寸。</li><li>切换标签页时，隐藏页的重图表和模型不会继续加载到当前页面。返回后会根据保留的实验参数重建，视角与播放进度可能复位。首次进入页面请等待加载完成，避免连续点击。</li><li>首页下方的成果演示与座谈链路是可选入口。它们不能替代本手册各章的实验步骤；进入前阅读按钮旁的参数传递说明，使用“带入当前条件”类操作后，到目标页重新核对输入。</li><li>每完成一章，将下载文件移到同一个文件夹。建议文件夹名称为日期加实验名，例如 <code>2026-09-15_形状温差对照</code>，另写一行说明“基线是什么、改了什么、观察到什么”。这是文件整理建议，不是网站自动创建的目录。</li><li>浏览器可能给重复下载加 <code>(1)</code>、<code>(2)</code>。在电脑文件管理器中重命名，不要靠文件名猜哪组参数，打开报告核对。</li><li>JSON 仅在对应模块明确提供导入功能时用于恢复；单指标定的可恢复 JSON 不包含整站状态。CSV 是数值记录，TXT/Markdown 报告是阅读说明，不能默认互相导入。</li><li>切换模块和语言通常保留会话参数，但关闭／刷新会话或重启服务可能丢失未下载的基线。结束前先下载，再关闭页面。</li></ol>
+<h2 id="section-22">21. 遇到问题，按这里检查</h2>
+<h3 id="section-23">无法访问网站</h3>
+<ol start="1"><li>使用部署网站时，核对维护者提供的访问地址；本机运行时，核对启动终端打印的地址和端口。localhost 仅能指向当前电脑。</li><li>本机运行时，检查启动终端是否仍运行、是否显示错误；使用部署网站时，请联系维护者确认服务状态。只刷新浏览器不会启动已关闭的服务。</li><li>仍不能打开时，把地址、终端报错和操作系统告诉项目维护者；不要反复安装不同 Python 版本覆盖原环境。</li></ol>
+<h3 id="section-24">图表或模型没有显示</h3>
+<ol start="1"><li>先确认当前选中的大模块和子页，再等本页加载结束。隐藏页现在不会提前发送所有图表。</li><li>检查 <strong>显示模型</strong> 是否打开。如果图表正常但三维提示 WebGL 不可用，可继续读下方图表和记录；这是渲染能力问题，不等于计算失败。</li><li>如果只是不动，点播放或拖进度条。模型播放结束或离开页面后暂停是正常行为。</li><li>不要为恢复视角而刷新整个网站；先用模型自身的复位按钮。若不得不刷新，先下载重要记录。</li></ol>
+<h3 id="section-25">结果与教程不一致</h3>
+<ol start="1"><li>核对有没有在“选择场景”之后点击载入按钮。确认你查看的是当前 B，而不是基线 A。</li><li>核对公共温差、噪声、失效通道和随机种子，再核对本页单独的温度／噪声控件。</li><li>把模型切到“当前参数”，避免把动画中途读数与下方完整实验结果比较。</li><li>重新执行本章第 1 步，只按要求改一个变量。容许显示舍入差异；如果方向性变化也不一致，保存报告并记录最后一次操作。</li></ol>
+<h3 id="section-26">选择项变灰、改不了</h3>
+<p>二维抓取任务进行中会锁定部分姿态控件；单点接触会禁用第二触点；不同机制只使用自己的有效输入。先读控件附近说明，完成当前任务或回到对应场景，不要连续点击刷新。</p>
+<h3 id="section-27">没找到基线或无法恢复</h3>
+<ol start="1"><li>回到对应实验的记录区。不同实验的 A 不通用，首次要手动保存。</li><li>CSV 和摘要不是恢复文件。只有标有可恢复记录、且页面提供上传入口的文件，才按该入口恢复。</li><li>如果会话已关闭且没有下载，不能保证找回旧基线。重新载入预设可以复现实验起点，但不能恢复此前所有手动操作。</li></ol>
+<h3 id="section-28">切换语言后不确定按钮对应关系</h3>
+<p>先点 <strong>Chinese (Simplified)</strong> 回到本手册使用的中文界面。英文界面是同一套模型，切换语言不会把实验变成另一套物理条件；下标显示形式不同也不改变数值。若当前选值仍显示旧语言，记录控件名称与前后操作，避免靠重复选择掩盖问题。</p>
+<h3 id="section-29">提交问题时写什么</h3>
+<p>写明：大模块／子页、场景名、最后一次点击的按钮、改变的参数、公共失效设置、中文或英文界面，以及完整报错文字。能下载时附本次记录；截图最好同时包含控件和异常结果。不要只写“结果不对”。</p>
+<h2 id="section-30">22. 做完后的自查</h2>
+<p>确认自己已经能完成以下动作：找到指定实验；载入确定场景；区分输入、读数和反演结果；只改变一个条件；保存 A 并比较 B；下载记录；恢复本章起点；解释缺测与不可反演；区分教学仿真结果与真实设备结论。</p>
+<p>本手册按源代码中的入口和参数核对，并通过针对性的无浏览器操作测试验证关键流程；不声称已在所有电脑、浏览器和任意参数组合上完成视觉验收。细节原理与进阶功能可继续参阅同目录的《用户指南》USER_GUIDE.md。</p></main></html>

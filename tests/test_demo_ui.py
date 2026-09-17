@@ -23,10 +23,25 @@ def demo_payloads(app):
     return result
 
 
+SCENES = {"foot":"平衡与步态", "skin":"FBG 光学皮肤", "shape":"连续体形状",
+          "assembly":"装配校验", "health":"结构健康", "fbg":"弯曲标定与诊断",
+          "distributed":"分布式感知", "tactile":"材质识别", "optical":"偏振与干涉",
+          "dynamic":"动态滑移与多模态", "taxel":"三轴触觉单元", "pressure":"稀疏压力重建"}
+
+
+def visit_demo(app, kind):
+    app.selectbox(key="quick_experiment").set_value(SCENES[kind]).run()
+    assert not app.exception
+    data = demo_payloads(app)
+    assert set(data) == {kind}
+    return data[kind]
+
+
 def test_demo_frames_follow_existing_parameters_and_can_be_hidden_without_losing_experiments():
     app = AppTest.from_file(APP_PATH, default_timeout=35).run()
     assert not app.exception
-    assert set(demo_payloads(app)) == {"foot", "skin", "shape", "assembly", "health", "fbg", "distributed", "tactile", "optical", "dynamic", "taxel", "pressure"}
+    assert not demo_payloads(app)  # Homepage does not eagerly render hidden experiments.
+    visit_demo(app, "foot")
 
     app.slider(key="foot_load").set_value(120.0).run()
     assert not app.exception
@@ -51,7 +66,7 @@ def test_second_batch_tracks_parameters_and_preserves_existing_downloads():
     app.slider(key="global_temperature").set_value(20.0)
     app.run()
     assert not app.exception
-    payloads = demo_payloads(app)
+    payloads = {kind: visit_demo(app, kind) for kind in ("assembly", "health", "fbg")}
     assert payloads["assembly"]["lateral_offset_mm"] == 4
     assert payloads["health"]["frames"][-1]["truth_location"] == 320
     assert abs(payloads["fbg"]["frames"][-1]["estimated_angle"] - 45) < 1e-8
@@ -72,7 +87,7 @@ def test_third_batch_tracks_mechanisms_and_preserves_exports():
     app.slider(key="optical_gyro_rate").set_value(-90.0)
     app.run()
     assert not app.exception
-    payloads = demo_payloads(app)
+    payloads = {kind: visit_demo(app, kind) for kind in ("distributed", "tactile", "optical")}
     assert payloads["distributed"]["unit"] == "°C"
     assert payloads["tactile"]["selected"] == 1
     assert payloads["optical"]["frames"][-1]["phase"] < 0
@@ -92,7 +107,7 @@ def test_distributed_unsupported_truth_and_flat_profiles_render_without_false_me
     app = AppTest.from_file(APP_PATH, default_timeout=40).run()
     app.selectbox(key="distributed_mode").set_value("Brillouin").run()
     assert not app.exception
-    payload = demo_payloads(app)["distributed"]
+    payload = visit_demo(app, "distributed")
     assert payload["truth"] is None and payload["estimate"] is None
     app.selectbox(key="distributed_mode").set_value("Raman")
     app.slider(key="distributed_event_strength").set_value(0.0)
@@ -107,7 +122,7 @@ def test_dynamic_replay_tracks_event_and_preserves_original_records():
     app.slider(key="eskin_dynamic_noise").set_value(0.0)
     app.run()
     assert not app.exception
-    payload = demo_payloads(app)["dynamic"]
+    payload = visit_demo(app, "dynamic")
     assert len(payload["frames"]) == 400
     assert payload["frames"][-1]["alert"]
     app.selectbox(key="eskin_dynamic_event").set_value("热物体")
@@ -133,7 +148,7 @@ def test_taxel_pressure_demos_track_inputs_and_keep_analysis_and_exports():
     app.select_slider(key="eskin_output_size").set_value(32)
     app.run()
     assert not app.exception
-    payloads = demo_payloads(app)
+    payloads = {kind: visit_demo(app, kind) for kind in ("taxel", "pressure")}
     assert payloads["taxel"]["frames"][-1]["truth"][0] == -3
     assert payloads["taxel"]["frames"][-1]["temperature"] == 50
     assert len(payloads["pressure"]["samples"]) == 8
