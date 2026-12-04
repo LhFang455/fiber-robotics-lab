@@ -18,7 +18,7 @@ LOCALES = Path(__file__).with_name("locales")
 def catalog():
     result = {}
     for path in sorted(LOCALES.glob("*_en.json")):
-        result.update(json.loads(path.read_text()))
+        result.update(json.loads(path.read_text(encoding="utf-8")))
     for source, target in list(result.items()):
         result.setdefault(inspect.cleandoc(source), inspect.cleandoc(target))
         result.setdefault(source.strip(), target.strip())

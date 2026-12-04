@@ -75,6 +75,9 @@ def lab_state(kind, params):
     }
     result = {widget: params[name] for name, widget in mapping[kind].items()}
     result.update(global_temperature=params["temperature_c"], global_seed=params["seed"])
+    if kind == "joint":
+        reference = params.get("calibrated_offset_mm")
+        result.update(calibration_reference_offset=reference, calibration_position_locked=reference is not None)
     if kind != "chain":
         result["global_noise"] = params["noise_nm"]
     if kind in {"joint", "foot"}:

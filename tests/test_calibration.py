@@ -7,6 +7,42 @@ from streamlit.testing.v1 import AppTest
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
 
+def test_locked_position_survives_offset_edits_and_baseline_restore():
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    app.selectbox(key="quick_experiment").set_value("弯曲标定与诊断").run()
+    app.button(key="load_calibration_preset").click().run()
+    app.toggle(key="calibration_position_locked").set_value(True).run()
+    app.slider(key="calibration_offset").set_value(0.9).run()
+    assert not app.exception
+    angle = next(item for item in app.metric if item.label == "FBG 融合角")
+    assert (angle.value, angle.delta) == ("40.50 °", "误差 -4.50 °")
+    app.button(key="save_calibration_baseline").click().run()
+    app.button(key="load_calibration_preset").click().run()
+    assert not app.toggle(key="calibration_position_locked").value
+    app.button(key="restore_calibration_baseline").click().run()
+    assert not app.exception
+    assert app.toggle(key="calibration_position_locked").value
+    assert app.slider(key="calibration_offset").value == 0.9
+    assert app.session_state["calibration_reference_offset"] == 1.0
+    app.toggle(key="calibration_position_locked").set_value(False).run()
+    assert next(item.value for item in app.metric if item.label == "FBG 融合角") == "45.00 °"
+    app.toggle(key="calibration_position_locked").set_value(True).run()
+    assert app.session_state["calibration_reference_offset"] == 0.9
+
+
+def test_locked_neutral_reference_is_reported_even_after_moving_fiber():
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    app.selectbox(key="quick_experiment").set_value("弯曲标定与诊断").run()
+    app.slider(key="calibration_offset").set_value(0.0).run()
+    app.toggle(key="calibration_position_locked").set_value(True).run()
+    app.slider(key="calibration_offset").set_value(1.0).run()
+    assert not app.exception
+    assert next(item.value for item in app.metric if item.label == "FBG 融合角") == "不可反演"
+    assert any("锁定的标定位置在中性层" in msg.value for msg in app.warning)
+    app.button(key="reset_calibration").click().run()
+    assert not app.toggle(key="calibration_position_locked").value
+
+
 @pytest.mark.parametrize("channel", [1, 2, 3])
 def test_calibration_recomputes_angle_after_channel_failure(channel):
     app = AppTest.from_file(APP_PATH, default_timeout=20).run()

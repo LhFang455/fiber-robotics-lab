@@ -1,0 +1,8 @@
+{
+  "实验存档": "Experiment files",
+  "保存当前实验": "Save current experiment",
+  "打开本机实验存档": "Open a local experiment file",
+  "可在弯曲标定、连续体形状、结构健康、三维抓取、分布式感知和偏振与干涉页顶部保存实验，在这里打开存档继续。": "Save from the top of the bend calibration, continuum shape, structural health, 3D grasp, distributed sensing, or polarization and interferometry page. Open the file here to resume.",
+  "无法打开此实验存档。请选择本程序保存的完整 JSON 文件（最大 128 KB）。": "Could not open this experiment. Select a complete JSON file saved by the desktop lab (up to 128 KB).",
+  "已恢复实验，可继续操作。": "Experiment restored. You can continue working."
+}

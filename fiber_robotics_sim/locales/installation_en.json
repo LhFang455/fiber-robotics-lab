@@ -1,0 +1,22 @@
+{
+  "跟随实际位置": "Follows actual position",
+  "标定位置": "Calibration position",
+  "- 标定位置：{0}": "- Calibration position: {0}",
+  "- 反演参考偏置：{0} mm": "- Reference offset for angle estimation: {0} mm",
+  "- 安装位置偏差（实际 − 参考）：{0} mm": "- Installation deviation (actual minus reference): {0} mm",
+  "实际安装位于中性层附近，弯曲应变不可观测。": "The installed fiber is on or near the neutral layer, where bending strain is unobservable.",
+  "反演参考偏置为零或接近零，角度及角度误差不可用。": "The reference offset is zero or nearly zero. The angle estimate and angle error are unavailable.",
+  "- 反演参考偏置（A → B）：{0} mm → {1} mm": "- Reference offset (A → B): {0} mm → {1} mm",
+  "- 安装位置偏差（A → B）：{0} mm → {1} mm": "- Installation deviation (A → B): {0} mm → {1} mm",
+  "- 弯曲应变可观测（A → B）：{0} → {1}": "- Bending strain observable (A → B): {0} → {1}",
+  "- 标定位置：{0} → {1}": "- Calibration position: {0} → {1}",
+  "锁定标定位置": "Lock calibration position",
+  "锁定时记住当前偏置，用它反演角度。拖动实线改变实际安装位置，虚线保留标定位置。解锁后角度反演重新使用实际位置。": "Lock the current offset for angle estimation. Drag the solid fiber to change its installed position. The dashed line marks the calibration position. Unlock to estimate using the actual position again.",
+  "锁定的标定位置在中性层，标定灵敏度为零，无法反演角度。解锁后可在非零位置重新锁定。": "The locked calibration position is on the neutral layer, where bending sensitivity is zero. Unlock and choose a nonzero position to estimate the angle.",
+  "实际光纤位于中性层，弯曲不产生轴向应变。仪表仍按锁定位置换算，显示值无法反映真实弯曲角。": "The installed fiber is on the neutral layer and has zero bending strain. The displayed estimate still uses the locked calibration position and cannot track the actual bend angle.",
+  "反演采用的标定偏置为零，无法计算弯曲角。": "The calibration offset used for inversion is zero, so the bend angle is unidentifiable.",
+  "随实际位置": "Follows actual position",
+  "锁定标定位置 (mm)": "Locked calibration position (mm)",
+  "光纤安装位置 · 三维交互实验": "Fiber placement · Interactive 3D experiment",
+  "先载入“理想标定”或设置非零弯曲角，再拖动截面中的光纤穿过中性层。松开后，本页读数、基线比较和导出均使用新的安装位置。": "Load the ideal calibration preset or set a nonzero bend angle. Drag the fiber across the neutral layer in the cross-section. On release, the page readings, baseline comparison and exports use the new position."
+}

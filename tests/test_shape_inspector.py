@@ -47,3 +47,33 @@ def test_error_background_does_not_intercept_sparse_node_selection():
     assert 81 in figure.data[1].customdata
     selected = list(figure.data[1].customdata).index(120)
     assert figure.data[1].x[selected] == 112.5
+
+
+def test_peak_jump_selects_an_interior_node_and_shows_the_signed_3d_offset(monkeypatch):
+    monkeypatch.setenv("FIBER_ROBOTICS_DESKTOP", "1")
+    app = AppTest.from_file("app.py", default_timeout=60).run()
+    app.selectbox(key="quick_experiment").set_value("连续体形状").run()
+    app.selectbox(key="shape_preset").set_value("理想恒曲率").run()
+    app.button(key="load_shape_preset").click().run()
+    assert app.button(key="shape_peak_error").disabled
+
+    app.slider(key="shape_curvature").set_value(12.)
+    app.slider(key="shape_twist").set_value(18.)
+    app.slider(key="shape_length").set_value(300.)
+    app.slider(key="shape_temperature_gradient").set_value(7.).run()
+    app.button(key="shape_peak_error").click().run()
+    assert not app.exception
+    assert app.slider(key="shape_inspect_node").value == 113
+    assert any("S-113 · 模型弧长 211.88 mm · 空间误差 5.4650 mm" in c.value for c in app.caption)
+    assert any("Δx +1.6221 mm" in c.value and "Δy -1.3632 mm" in c.value and "Δz +5.0375 mm" in c.value
+               for c in app.caption)
+
+    p = dict(experiments.SHAPE_PRESETS["理想恒曲率"], curvature_per_m=12., twist_per_m=18.,
+             length_mm=300., core_temperature_gradient_c=7.)
+    record = experiments.run_shape_experiment(p)
+    connector = next(t for t in inspector.position_figure(record, 113).data if t.name == "节点偏差（参考 → 反演）")
+    ends = np.array([connector.x, connector.y, connector.z]).T
+    np.testing.assert_allclose(ends[0], record["results"]["true_centerline_xyz_mm"][113])
+    np.testing.assert_allclose(ends[1], record["results"]["estimated_centerline_xyz_mm"][113])
+    assert all(t.name != connector.name for t in inspector.position_figure(record, 113, False).data)
+    assert all(t.name != connector.name for t in inspector.position_figure(record, 0).data)

@@ -104,28 +104,29 @@ FOOT_PRESETS = {
     },
 }
 
+SHAPE_CORE_RADIUS_UM = 125.0
 SHAPE_PRESETS = {
     "理想恒曲率": {
         "curvature_per_m": 8.0, "direction_deg": 35.0, "twist_per_m": 0.0,
-        "length_mm": 150.0, "core_radius_um": 125.0,
+        "length_mm": 150.0, "core_radius_um": SHAPE_CORE_RADIUS_UM,
         "temperature_c": 0.0, "noise_nm": 0.0,
         "core_temperature_gradient_c": 0.0, "seed": 17,
     },
     "扭转形状": {
         "curvature_per_m": 8.0, "direction_deg": 35.0, "twist_per_m": 12.0,
-        "length_mm": 150.0, "core_radius_um": 125.0,
+        "length_mm": 150.0, "core_radius_um": SHAPE_CORE_RADIUS_UM,
         "temperature_c": 0.0, "noise_nm": 0.0,
         "core_temperature_gradient_c": 0.0, "seed": 17,
     },
     "波长噪声对照": {
         "curvature_per_m": 8.0, "direction_deg": 35.0, "twist_per_m": 0.0,
-        "length_mm": 150.0, "core_radius_um": 125.0,
+        "length_mm": 150.0, "core_radius_um": SHAPE_CORE_RADIUS_UM,
         "temperature_c": 0.0, "noise_nm": 0.01,
         "core_temperature_gradient_c": 0.0, "seed": 17,
     },
     "芯间温差对照": {
         "curvature_per_m": 8.0, "direction_deg": 35.0, "twist_per_m": 0.0,
-        "length_mm": 150.0, "core_radius_um": 125.0,
+        "length_mm": 150.0, "core_radius_um": SHAPE_CORE_RADIUS_UM,
         "temperature_c": 0.0, "noise_nm": 0.0,
         "core_temperature_gradient_c": 8.0, "seed": 17,
     },
@@ -153,6 +154,8 @@ HEALTH_PRESETS = {
         "sensor_count": 8, "temperature_c": 0.0, "noise_nm": 0.01, "seed": 17,
     },
 }
+
+OPTICAL_MECHANISMS = ("偏振态", "Sagnac 环路", "EFPI 微腔")
 
 OPTICAL_PRESETS = {
     "偏振基线": {
@@ -196,6 +199,7 @@ DEMODULATION_PRESETS = {
     },
 }
 
+DISTRIBUTED_MODES = ("Rayleigh/OFDR", "φ-OTDR / DAS", "Brillouin", "Raman")
 DISTRIBUTED_PRESETS = {
     "Rayleigh 局部应变": {
         "mode": "Rayleigh/OFDR", "fiber_length_mm": 300.0,
@@ -239,11 +243,13 @@ _NUMERIC_RANGES = {
     "angle_deg": (-100.0, 100.0),
     "length_mm": (40.0, 140.0),
     "fiber_offset_mm": (-2.0, 2.0),
+    "calibrated_offset_mm": (-2.0, 2.0),
     "temperature_c": (-20.0, 50.0),
     "noise_nm": (0.0, 0.02),
     "drift_nm": (0.0, 0.02),
 }
 _PARAMETER_KEYS = frozenset((*_NUMERIC_RANGES, "attachment", "failed_channel", "seed"))
+_REQUIRED_PARAMETER_KEYS = _PARAMETER_KEYS - {"calibrated_offset_mm"}
 _FAILED_CHANNELS = frozenset(("无", "手部 FBG 1", "手部 FBG 2", "手部 FBG 3", "足底区域 1"))
 _RECORD_KEYS = frozenset(("parameters", "results"))
 _TOP_LEVEL_KEYS = frozenset(("schema_version", "model_version", "current", "baseline"))
@@ -259,8 +265,8 @@ def _validated_parameters(params: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(params, dict):
         raise _validation_error("参数必须是字典")
     keys = set(params)
-    if keys != _PARAMETER_KEYS:
-        missing = _PARAMETER_KEYS - keys
+    if not _REQUIRED_PARAMETER_KEYS <= keys <= _PARAMETER_KEYS:
+        missing = _REQUIRED_PARAMETER_KEYS - keys
         extra = keys - _PARAMETER_KEYS
         if missing:
             raise _validation_error(f"缺少参数：{', '.join(sorted(missing))}")
@@ -268,7 +274,9 @@ def _validated_parameters(params: dict[str, Any]) -> dict[str, Any]:
 
     validated: dict[str, Any] = {}
     for name, (minimum, maximum) in _NUMERIC_RANGES.items():
-        value = params[name]
+        value = params.get(name)
+        if name == "calibrated_offset_mm" and value is None:
+            continue  # Unlocked records retain the original parameter schema.
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise _validation_error(f"{name} 必须是数值")
         try:
@@ -301,6 +309,8 @@ def run_calibration(params: dict) -> dict:
     parameters = _validated_parameters(params)
     gain = ATTACHMENT_GAINS[parameters["attachment"]]
     effective_offset = parameters["fiber_offset_mm"] * gain
+    reference_offset = parameters.get("calibrated_offset_mm", parameters["fiber_offset_mm"])
+    inversion_offset = reference_offset * gain
     simulated = simulate_finger(
         parameters["angle_deg"],
         parameters["length_mm"],
@@ -317,32 +327,45 @@ def run_calibration(params: dict) -> dict:
 
     thermal_shift = float(fbg_wavelength_shift_nm(np.asarray([0.0]), parameters["temperature_c"])[0])
     compensated = raw - thermal_shift
-    identifiable = abs(effective_offset) >= 1e-12
-    if identifiable:
-        estimated = float(
-            estimate_finger_angle_deg(compensated, parameters["length_mm"], effective_offset, 0.0)
-        )
-        uncompensated = float(
-            estimate_finger_angle_deg(raw, parameters["length_mm"], effective_offset, 0.0)
-        )
-        error = float(estimated - parameters["angle_deg"])
-    else:
-        estimated = None
-        uncompensated = None
-        error = None
+    estimated = estimate_finger_angle_deg(compensated, parameters["length_mm"], inversion_offset, 0.0)
+    uncompensated = estimate_finger_angle_deg(raw, parameters["length_mm"], inversion_offset, 0.0)
 
     return {
         "parameters": parameters.copy(),
         "results": {
+            "axial_strain_ue": float(simulated["strain"][0] * 1e6),
             "raw_shifts_nm": [float(value) for value in raw],
             "compensated_shifts_nm": [float(value) for value in compensated],
             "estimated_angle_deg": estimated,
             "uncompensated_angle_deg": uncompensated,
-            "error_deg": error,
-            "identifiable": identifiable,
+            "error_deg": None if estimated is None else estimated - parameters["angle_deg"],
+            "identifiable": estimated is not None,
+            "bending_observable": simulated["estimated_angle_deg"] is not None,
+            "reference_offset_mm": reference_offset,
+            "offset_error_mm": parameters["fiber_offset_mm"] - reference_offset,
             "gain": float(gain),
         },
     }
+
+
+def installation_readings(parameters: dict) -> list[dict]:
+    """Preview each selectable position with the same calibration, noise and fault settings."""
+    offsets = {tick / 20 for tick in range(-40, 41)}
+    offsets.add(parameters["fiber_offset_mm"])  # Imported records may fall between slider ticks.
+    rows = []
+    for offset in sorted(offsets):
+        result = run_calibration({**parameters, "fiber_offset_mm": offset})["results"]
+        rows.append({
+            "offset_mm": offset,
+            "strain_ue": result["axial_strain_ue"],
+            "raw_shift_nm": result["raw_shifts_nm"][0],
+            "estimated_angle_deg": result["estimated_angle_deg"],
+            "reference_offset_mm": result["reference_offset_mm"],
+            "offset_error_mm": result["offset_error_mm"],
+            "error_deg": result["error_deg"],
+            "bending_observable": result["bending_observable"],
+        })
+    return rows
 
 
 def _regenerate_record(record: dict[str, Any], label: str) -> dict:
@@ -398,7 +421,9 @@ def _format_angle(value: float | None) -> str:
 def _format_parameter(name: str, value: Any) -> str:
     if name == "angle_deg":
         return f"{value:.2f}°"
-    if name in {"length_mm", "fiber_offset_mm"}:
+    if name == "calibrated_offset_mm" and value is None:
+        return "跟随实际位置"
+    if name in {"length_mm", "fiber_offset_mm", "calibrated_offset_mm"}:
         return f"{value:.2f} mm"
     if name == "temperature_c":
         return f"{value:.2f}°C"
@@ -421,6 +446,9 @@ def calibration_report(current: dict, baseline: dict | None = None) -> str:
         f"- 弯曲角：{parameters['angle_deg']:.2f}°",
         f"- 手指长度：{parameters['length_mm']:.2f} mm",
         f"- 光纤偏置：{parameters['fiber_offset_mm']:.2f} mm",
+        f"- 标定位置：{_format_parameter('calibrated_offset_mm', parameters.get('calibrated_offset_mm'))}",
+        f"- 反演参考偏置：{results['reference_offset_mm']:.2f} mm",
+        f"- 安装位置偏差（实际 − 参考）：{results['offset_error_mm']:+.2f} mm",
         f"- 连接方式：{parameters['attachment']}（传力系数 {results['gain']:.2f}）",
         f"- 温度变化：{parameters['temperature_c']:.2f}°C",
         f"- 噪声：{parameters['noise_nm']:.4f} nm；漂移：{parameters['drift_nm']:.4f} nm",
@@ -431,11 +459,16 @@ def calibration_report(current: dict, baseline: dict | None = None) -> str:
         f"未补偿反演角：{_format_angle(results['uncompensated_angle_deg'])}",
         f"角度误差：{_format_angle(results['error_deg'])}",
     ]
+    if not results["bending_observable"]:
+        lines.append("实际安装位于中性层附近，弯曲应变不可观测。")
+    if not results["identifiable"]:
+        lines.append("反演参考偏置为零或接近零，角度及角度误差不可用。")
     if baseline is not None:
-        changed = [
-            name for name, value in parameters.items() if baseline["parameters"][name] != value
-        ]
         baseline_parameters = baseline["parameters"]
+        changed = [
+            name for name in dict.fromkeys((*parameters, *baseline_parameters))
+            if baseline_parameters.get(name) != parameters.get(name)
+        ]
         baseline_results = baseline["results"]
         lines.extend((
             "对照 A（基线）与 B（当前）：",
@@ -446,6 +479,7 @@ def calibration_report(current: dict, baseline: dict | None = None) -> str:
                 "angle_deg": "弯曲角",
                 "length_mm": "手指长度",
                 "fiber_offset_mm": "光纤偏置",
+                "calibrated_offset_mm": "标定位置",
                 "attachment": "连接方式",
                 "temperature_c": "温度变化",
                 "noise_nm": "噪声",
@@ -454,8 +488,8 @@ def calibration_report(current: dict, baseline: dict | None = None) -> str:
                 "seed": "seed",
             }
             lines.extend(
-                f"- {labels[name]}：{_format_parameter(name, baseline_parameters[name])} → "
-                f"{_format_parameter(name, parameters[name])}"
+                f"- {labels[name]}：{_format_parameter(name, baseline_parameters.get(name))} → "
+                f"{_format_parameter(name, parameters.get(name))}"
                 for name in changed
             )
         else:
@@ -466,6 +500,10 @@ def calibration_report(current: dict, baseline: dict | None = None) -> str:
         )
         lines.extend((
             "关键结果（A → B）：",
+            f"- 反演参考偏置（A → B）：{baseline_results['reference_offset_mm']:.2f} mm → {results['reference_offset_mm']:.2f} mm",
+            f"- 安装位置偏差（A → B）：{baseline_results['offset_error_mm']:+.2f} mm → {results['offset_error_mm']:+.2f} mm",
+            f"- 弯曲应变可观测（A → B）：{'是' if baseline_results['bending_observable'] else '否'} → "
+            f"{'是' if results['bending_observable'] else '否'}",
             f"- 原始读数（nm，A → B）：{baseline_raw} → {raw}",
             f"- 温度补偿读数（nm，A → B）：{baseline_compensated} → {compensated}",
             f"- 补偿反演角（A → B）：{_format_angle(baseline_results['estimated_angle_deg'])} → "
@@ -1194,10 +1232,9 @@ def run_optical_experiment(params: dict) -> dict:
     }
 
 
-def optical_csv_bytes(record: dict) -> bytes:
-    """按观测量导出偏振、Sagnac 与 EFPI 数值。"""
+def _optical_observables(record: dict) -> tuple:
     results = record["results"]
-    rows = (
+    return (
         ("偏振", "Stokes S1", results["stokes"][0], "1"),
         ("偏振", "Stokes S2", results["stokes"][1], "1"),
         ("偏振", "Stokes S3", results["stokes"][2], "1"),
@@ -1207,11 +1244,46 @@ def optical_csv_bytes(record: dict) -> bytes:
         ("EFPI", "有效腔长", results["effective_cavity_um"], "um"),
         ("EFPI", "腔长变化", results["cavity_change_nm"], "nm"),
     )
+
+
+def optical_csv_bytes(record: dict) -> bytes:
+    """按观测量导出偏振、Sagnac 与 EFPI 数值。"""
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(("mechanism", "observable", "value", "unit"))
-    writer.writerows(rows)
+    writer.writerows(_optical_observables(record))
     return buffer.getvalue().encode("utf-8-sig")
+
+
+def _optical_comparison_values(record: dict) -> dict:
+    p, r = record["parameters"], record["results"]
+    quantities = (
+        ("实验输入", "横向应力", p["stress_mpa"], "MPa"),
+        ("实验输入", "扭转", p["twist_deg"], "deg"),
+        ("实验输入", "温度变化", p["temperature_c"], "°C"),
+        ("实验输入", "角速度", p["gyro_rate_deg_s"], "°/s"),
+        ("实验输入", "EFPI 压力", p["pressure_mpa"], "MPa"),
+        ("实验输入", "EFPI 初始腔长", p["cavity_um"], "um"),
+        *_optical_observables(record),
+        ("偏振", "温度引起的椭圆率偏移", r["temperature_ellipticity_offset_deg"], "deg"),
+        ("Sagnac", "反演角速度", r["estimated_rate_deg_s"], "°/s"),
+    )
+    return {(group, name, unit): value for group, name, value, unit in quantities}
+
+
+def optical_comparison_rows(baseline: dict, current: dict) -> list[dict]:
+    """Compare the two records in their physical units, with axial azimuth modulo 180°."""
+    baseline_values = _optical_comparison_values(baseline)
+    unit_symbols = {"deg": "°", "um": "μm"}
+    rows = []
+    for (group, name, unit), b in _optical_comparison_values(current).items():
+        a = baseline_values[group, name, unit]
+        change = b - a
+        if (group, name) == ("偏振", "方位角"):
+            change = (change + 90) % 180 - 90
+        rows.append({"类别": group, "指标": name, "单位": unit_symbols.get(unit, unit),
+                     "基线 A": a, "当前 B": b, "变化量 Δ": change})
+    return rows
 
 
 def optical_report(record: dict) -> str:

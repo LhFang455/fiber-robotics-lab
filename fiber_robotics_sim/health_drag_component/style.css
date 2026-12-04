@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+:root { --ink:#213541; --muted:#526773; --line:#8799a64d; font:14px/1.45 "Source Sans 3","Segoe UI","Microsoft YaHei",sans-serif; }
+body { margin:0; color:var(--ink); }
+.grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr); gap:18px; }
+section { min-width:0; }
+#beam { position:relative; height:clamp(235px,27vw,300px); overflow:hidden; border-radius:12px;
+  background:radial-gradient(ellipse at 52% 44%,#294752,#122934 75%); color:#edf6f8; }
+canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.topline { position:absolute; top:12px; left:14px; right:14px; display:flex; justify-content:space-between; gap:5px; color:#dce6eb; font-size:12px; }
+#reference { color:#e0c7fc; }
+#defect { position:absolute; display:flex; align-items:center; justify-content:center; gap:5px;
+  transform:translate(-50%,-100%); padding:5px 8px; min-height:30px; border-radius:7px; border:1px solid #ffca87;
+  color:#fff1db; background:#523b2b; font-size:12px; font-weight:600; line-height:1.3; white-space:nowrap; font-variant-numeric:tabular-nums;
+  touch-action:none; user-select:none; cursor:ew-resize; }
+#defect span { color:#ffcd8a; font-size:17px; line-height:1; }
+#defect:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+#defect[data-dragging=true] { background:#755039; }
+h3 { margin:0 0 8px; font-size:15px; font-weight:650; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:13px; }
+th,td { text-align:right; padding:6px 4px; white-space:nowrap; border-bottom:1px solid var(--line); }
+th { font-weight:600; color:var(--muted); font-size:12px; }
+th:first-child,td:first-child { text-align:left; }
+.change { font-weight:650; background-repeat:no-repeat; background-position:right bottom; background-size:var(--bar,0%) 3px; }
+.change[data-sign=positive] { background-image:linear-gradient(#da9754,#da9754); }
+.change[data-sign=negative] { background-image:linear-gradient(#43a4bb,#43a4bb); }
+p { margin:7px 0 0; }
+#hint,#difference-note,#diagnosis { color:var(--muted); font-size:12px; }
+#diagnosis { margin-top:8px; }
+@media (max-width:740px) { .grid { grid-template-columns:1fr; gap:12px; } #beam {height:238px;} }

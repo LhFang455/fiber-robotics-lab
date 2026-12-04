@@ -568,6 +568,22 @@ def test_brillouin_raman_compensation_figure_renders():
     assert len(figure.data) >= 4
 
 
+def test_temperature_only_brillouin_error_covers_the_entire_fiber():
+    result = models.simulate_brillouin_raman_compensation(300, 140, 0, 5, 15)
+    assert result['naive_peak_error_ue'] == pytest.approx(440)
+    assert result['compensated_peak_error_ue'] == pytest.approx(0, abs=1e-8)
+    noisy = models.simulate_brillouin_raman_compensation(300, 140, 0, -5, 0, temperature_noise_c=1)
+    assert noisy['naive_peak_error_ue'] == pytest.approx(110)
+    assert noisy['compensated_peak_error_ue'] == np.max(np.abs(noisy['compensated_strain_ue']))
+
+
+def test_nonzero_brillouin_error_stays_within_the_strain_event():
+    result = models.simulate_brillouin_raman_compensation(300, 140, 400, -10, 10)
+    error = np.abs(result['naive_strain_ue'] - result['true_strain_ue'])
+    assert result['naive_peak_error_ue'] == np.max(error[result['true_strain_ue'] > 40])
+    assert result['naive_peak_error_ue'] < np.max(error)
+
+
 def test_polarization_and_efpi_visuals_render_state_and_interference():
     polarization = models.simulate_polarization_sensing(120.0, 35.0, 8.0)
     efpi = models.simulate_efpi_pressure(0.4, 28.0)
@@ -583,6 +599,49 @@ def test_multicore_recovers_curvature_and_direction_without_noise():
     )
     assert curvature == pytest.approx(8.0)
     assert direction == pytest.approx(35.0)
+
+
+def test_multicore_planar_centerlines_follow_the_exact_circular_arc():
+    result = models.simulate_multicore_shape(8.0, 35.0, 0.0, 150.0, 125.0, 20.0, 0.0, 4)
+    angle = np.linspace(0.0, 1.2, 161)
+    radial_mm = 125.0 * (1.0 - np.cos(angle))
+    direction = np.deg2rad(35.0)
+    expected = np.column_stack((radial_mm * np.cos(direction), radial_mm * np.sin(direction),
+                                125.0 * np.sin(angle)))
+    for key in ("centerline_xyz_mm", "estimated_centerline_xyz_mm"):
+        np.testing.assert_allclose(result[key], expected, atol=1e-9, rtol=0)
+
+
+@pytest.mark.parametrize("handedness", [-1.0, 1.0])
+def test_multicore_twisted_centerline_makes_one_turn_about_its_helix_axis(handedness):
+    # Curvature 15/m and torsion ±20/m give a 24 mm radius and one turn in 80π mm.
+    length_mm = 80.0 * np.pi
+    result = models.simulate_multicore_shape(
+        15.0, 0.0, handedness * 20.0, length_mm, 125.0, 0.0, 0.0, 4
+    )
+    phase = np.linspace(0.0, 2.0 * np.pi, 161)
+    axis = np.array([0.0, 0.6, handedness * 0.8])
+    transverse = np.array([0.0, -handedness * 0.8, 0.6])
+    for key in ("centerline_xyz_mm", "estimated_centerline_xyz_mm"):
+        xyz_mm = result[key]
+        np.testing.assert_allclose(xyz_mm[:, 0], 24.0 * (1 - np.cos(phase)), atol=1e-9, rtol=0)
+        np.testing.assert_allclose(xyz_mm @ transverse, 24.0 * np.sin(phase), atol=1e-9, rtol=0)
+        np.testing.assert_allclose(xyz_mm @ axis, handedness * 32.0 * phase, atol=1e-9, rtol=0)
+
+
+@pytest.mark.parametrize("twist", [0.0, 17.0])
+def test_multicore_pure_twist_leaves_a_straight_centerline(twist):
+    result = models.simulate_multicore_shape(0.0, 53.0, twist, 150.0, 125.0, 0.0, 0.0, 4)
+    expected = np.zeros((161, 3))
+    expected[:, 2] = np.linspace(0.0, 150.0, 161)
+    np.testing.assert_allclose(result["centerline_xyz_mm"], expected, atol=1e-10, rtol=0)
+
+
+def test_multicore_tiny_curvature_and_twist_retain_the_small_lateral_deflections():
+    result = models.simulate_multicore_shape(1e-8, 0.0, 2e-8, 150.0, 125.0, 0.0, 0.0, 4)
+    # The leading small-angle displacements are κ L²/2 and κ τ L³/6.
+    np.testing.assert_allclose(result["centerline_xyz_mm"][-1], [1.125e-7, 1.125e-16, 150.0],
+                               atol=0, rtol=1e-8)
 
 
 def test_multicore_differential_estimate_rejects_common_temperature_shift():

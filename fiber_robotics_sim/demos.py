@@ -251,18 +251,13 @@ def health_demo(parameters: dict) -> dict:
 
 
 def fbg_demo(parameters: dict) -> dict:
-    from . import models
-
     frames = []
     for progress in np.linspace(0, 1, 121):
         angle = float(parameters['angle_deg'] * min(1, progress * 2))
         temperature = float(parameters['temperature_c'] * max(0, progress * 2 - 1))
         current = {**parameters, 'angle_deg': angle, 'temperature_c': temperature}
         result = experiments.run_calibration(current)['results']
-        strain = float(models.simulate_finger(
-            angle, parameters['length_mm'], parameters['fiber_offset_mm'] * result['gain'],
-            np.array([parameters['length_mm'] / 2]), temperature, 0.0, parameters['seed'],
-        )['strain'][0])
+        strain = result['axial_strain_ue'] * 1e-6
         estimated = result['estimated_angle_deg']
         frames.append({
             'progress': float(progress), 'strain': strain, 'temperature': temperature,
@@ -270,7 +265,7 @@ def fbg_demo(parameters: dict) -> dict:
             'signals': result['raw_shifts_nm'] + result['compensated_shifts_nm'],
             'caption': ('机械阶段：改变当前弯曲对应的轴向应变，观察光栅间距示意与波长响应。' if progress < .5
                         else '温度阶段：保持机械应变不变，逐渐施加当前温差；比较原始与温补波长。')
-            + (' 当前偏置为零，位于中性层，无法由此信号反演弯曲角。' if estimated is None else '')
+            + (' 反演采用的标定偏置为零，无法计算弯曲角。' if estimated is None else '')
             + (' 当前弯曲角为零；可在下方载入“温漂对照”演示两类响应。' if parameters['angle_deg'] == 0 else ''),
             'metrics': [
                 ['机械应变', f'{strain * 1e6:+.0f} με'], ['温度变化', f'{temperature:+.1f} °C'],

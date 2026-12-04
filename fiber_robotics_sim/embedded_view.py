@@ -50,7 +50,7 @@ def frame_html(document: str, *, key: str, height: int | None = None,
         "autoHeight": height is None,
         "source": "data:text/html;charset=utf-8;base64," + base64.b64encode(document.encode()).decode(),
     }
-    template = Path(__file__).with_name("embedded_view.html").read_text()
+    template = Path(__file__).with_name("embedded_view.html").read_text(encoding="utf-8")
     return template.replace("__FRAME_ID__", frame_id).replace(
         "__CONFIG__", json.dumps(config, ensure_ascii=False).replace("<", "\\u003c"),
     )

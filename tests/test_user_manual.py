@@ -7,6 +7,21 @@ from fiber_robotics_sim.user_manual import SOURCE, manual_html
 APP = Path(__file__).resolve().parents[1] / "app.py"
 
 
+def test_optical_walkthrough_points_to_the_first_actions_in_its_export_section(monkeypatch):
+    monkeypatch.setenv("FIBER_ROBOTICS_DESKTOP", "1")
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.selectbox(key="quick_experiment").set_value("偏振与干涉").run()
+    assert not app.exception
+    tab = next(tab for tab in app.tabs if tab.label == "偏振与干涉")
+    actions = [node.label for node in tab if node.type in {"button", "download_button"}]
+    export_labels = ["下载偏振与干涉 CSV", "下载偏振与干涉报告"]
+    save_baseline = actions.index("保存当前为光学基线 A")
+    assert actions[save_baseline-2:save_baseline] == export_labels
+    chapter = SOURCE.read_text(encoding="utf-8").split("## 14. 偏振与干涉", 1)[1].split("\n## ", 1)[0]
+    assert all(label in chapter for label in export_labels)
+    assert "本页没有独立下载按钮" not in chapter
+
+
 def test_portable_manual_links_and_content():
     source = SOURCE.read_text()
     assert "/Users/" not in source

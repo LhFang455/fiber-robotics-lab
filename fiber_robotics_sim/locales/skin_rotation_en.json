@@ -1,0 +1,10 @@
+{
+  "#### 双压头旋转 · 单点与双点对照": "#### Rotate two probes · Compare one and two contacts",
+  "双压头旋转 · 单点与双点对照": "Rotate two probes · Compare one and two contacts",
+  "打开双压头旋转实验": "Open the two-probe rotation experiment",
+  "使用标准算例（8 N，间距 30 mm）": "Use the reference case (8 N, 30 mm spacing)",
+  "双压头方向角 (°)": "Probe-pair orientation (°)",
+  "当前间距超过皮肤短边，保留原间距做水平对照。将间距减至 {0} mm 以内即可旋转。": "The spacing exceeds the shorter side of the skin. The horizontal comparison keeps your spacing. To rotate the probes, reduce their spacing to {0} mm or less.",
+  "总载荷 {0} N，每个压头 {1} N；间距 {2} mm，质心 ({3}, {4}) mm。感受野宽度 {5} mm，两组均为 25 °C、无噪声。": "Total load {0} N, {1} N per probe. Spacing {2} mm, centroid ({3}, {4}) mm. Receptive width {5} mm. Both cases use 25 °C and zero noise.",
+  "在当前方向和阵列布局下，各通道的温补响应在数值容差内相同。试着将双压头转到 45°，再比较两组读数。": "At this orientation and layout the compensated readings match within numerical tolerance. Rotate the probes to 45° and compare the two sets of readings again."
+}

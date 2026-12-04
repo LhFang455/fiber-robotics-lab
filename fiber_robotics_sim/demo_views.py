@@ -30,7 +30,8 @@ def render_demo(kind: str, parameters: dict) -> None:
         st.markdown(f'<span id="demo-{kind}"></span>', unsafe_allow_html=True)
     display = st.container()
     key = f"show_{kind}_demo"
-    visible = st.toggle("显示模型", value=True, key=key, help="关闭只隐藏模型，不影响实验计算；随时可重新打开。")
+    st.session_state.setdefault(key, True)
+    visible = st.toggle("显示模型", key=key, help="关闭只隐藏模型，不影响实验计算；随时可重新打开。")
     with display:
         if visible and render_scope.visible():
             payload = render_demo_panel(kind, parameters, instance_key=kind)

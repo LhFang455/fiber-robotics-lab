@@ -10,5 +10,6 @@ __pycache__/
 docs/superpowers/plans/
 *.docx
 build_*.py
+!desktop/build_windows.py
 finalize_disclosure.py
 format_patent_draft.py

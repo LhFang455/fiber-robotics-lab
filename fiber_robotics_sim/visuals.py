@@ -529,18 +529,50 @@ def brillouin_raman_compensation_figure(result: dict) -> go.Figure:
     return figure
 
 
-def polarization_figure(result: dict) -> go.Figure:
-    """Render a normalised Stokes vector on a compact Poincare-sphere view."""
-    stokes = np.asarray(result["stokes"], dtype=float)
-    figure = go.Figure(go.Scatter3d(x=[0.0, stokes[0]], y=[0.0, stokes[1]], z=[0.0, stokes[2]], mode="lines+markers", line={"color": "#17a2b8", "width": 7}, marker={"size": 5}, name="Stokes 向量"))
-    figure.update_layout(title="偏振态：Stokes 向量 / 庞加莱球坐标", template="plotly_white", height=420, scene={"xaxis_title": "S1", "yaxis_title": "S2", "zaxis_title": "S3", "xaxis": {"range": [-1, 1]}, "yaxis": {"range": [-1, 1]}, "zaxis": {"range": [-1, 1]}, "aspectmode": "cube"})
+_OPTICAL_CURRENT = "#098596"
+_OPTICAL_BASELINE = "#bc641c"
+
+
+def polarization_figure(result: dict, baseline: dict | None = None) -> go.Figure:
+    """Plot the current and optional reference Stokes vectors on the same unit sphere."""
+    figure = go.Figure()
+    for state, name, line, marker in (
+        (result, "当前 B" if baseline is not None else "Stokes 向量",
+         dict(color=_OPTICAL_CURRENT, width=7), dict(symbol="circle", size=[0, 5], color=_OPTICAL_CURRENT)),
+        (baseline, "基线 A", dict(color=_OPTICAL_BASELINE, width=5, dash="dash"),
+         dict(symbol="diamond-open", size=[0, 9], color=_OPTICAL_BASELINE)),
+    ):
+        if state is not None:
+            s1, s2, s3 = state["stokes"]
+            figure.add_scatter3d(x=[0, s1], y=[0, s2], z=[0, s3], name=name, mode="lines+markers",
+                                 line=line, marker=marker, hovertemplate="S1 %{x:.3f}<br>S2 %{y:.3f}<br>S3 %{z:.3f}")
+
+    angle = np.linspace(0, 2 * np.pi, 97)
+    c, s, zero = np.cos(angle), np.sin(angle), np.zeros_like(angle)
+    for x, y, z in ((c, s, zero), (c, zero, s), (zero, c, s)):
+        figure.add_scatter3d(x=x.tolist(), y=y.tolist(), z=z.tolist(), mode="lines", showlegend=False,
+                             hoverinfo="skip", line=dict(color="#97a9b6", width=3))
+    figure.update_layout(title="偏振态：Stokes 向量 / 庞加莱球坐标", template="plotly_white", height=420,
+                         margin=dict(l=12, r=12, t=50, b=38), showlegend=baseline is not None,
+                         legend=dict(orientation="h", traceorder="reversed", y=-.04),
+                         uirevision="optical-sphere",
+                         scene=dict(aspectmode="cube", camera=dict(eye=dict(x=1.5, y=1.5, z=1.25))))
+    figure.update_scenes(**{f"{axis}axis": dict(title=title, range=[-1.08, 1.08])
+                            for axis, title in zip("xyz", ("S1", "S2", "S3"), strict=True)})
     return figure
 
 
-def efpi_figure(result: dict) -> go.Figure:
-    """Render the simulated EFPI interference spectrum."""
-    figure = go.Figure(go.Scatter(x=result["wavelength_nm"], y=result["intensity"], mode="lines", line={"color": "#6f42c1", "width": 2}, name="干涉强度"))
+def efpi_figure(result: dict, baseline: dict | None = None) -> go.Figure:
+    """Overlay spectra on a common wavelength axis for point-by-point comparison."""
+    figure = go.Figure()
+    figure.add_scatter(x=result["wavelength_nm"], y=result["intensity"], mode="lines",
+                       line=dict(color=_OPTICAL_CURRENT, width=3), name="当前 B" if baseline is not None else "干涉强度")
+    if baseline is not None:
+        figure.add_scatter(x=baseline["wavelength_nm"], y=baseline["intensity"], mode="lines",
+                           line=dict(color=_OPTICAL_BASELINE, width=2, dash="dash"), name="基线 A")
     figure.update_layout(**_base_layout("EFPI：腔长变化引起的干涉谱", "波长 (nm)", "归一化反射强度"))
+    figure.update_layout(hovermode="x unified", margin=dict(l=55, r=25, t=60, b=60), showlegend=baseline is not None,
+                         legend=dict(orientation="h", traceorder="reversed"), uirevision="optical-spectrum")
     return figure
 
 

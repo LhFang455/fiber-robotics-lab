@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <div id="stage" tabindex="0" role="slider" aria-describedby="hint" aria-valuemin="-3" aria-valuemax="3">
+      <canvas id="solid" aria-hidden="true"></canvas><canvas id="overlay" aria-hidden="true"></canvas>
+      <span id="grip" aria-hidden="true">✥</span>
+      <div class="top"><span id="mode"></span><span id="world"></span></div>
+    </div>
+    <p id="hint"></p>
+    <div class="summary"><strong id="status"></strong><span id="conditions"></span></div>
+    <figure class="force-panel" aria-labelledby="force-title">
+      <figcaption><strong id="force-title"></strong><span id="force-position"></span></figcaption>
+      <div id="force-values" aria-live="off"></div>
+      <div class="plot-labels"><span id="force-unit"></span><span id="displacement-unit"></span></div>
+      <svg id="force-chart" role="img" aria-labelledby="force-title displacement-unit" aria-describedby="held-ranges">
+        <g id="held-bands"></g><g id="force-grid"></g><g id="force-lines"></g>
+        <line id="force-cursor"></line><g id="force-dots"></g>
+      </svg>
+      <div id="held-ranges"></div>
+    </figure>
+    <table><thead><tr><th id="finger"></th><th id="link"></th><th id="point"></th><th id="force"></th></tr></thead><tbody id="fingers"></tbody></table>
+    <p id="note"></p>
+  </main>
+  <script src="scene.js"></script><script src="force_chart.js"></script><script src="drag.js"></script>
+</body>
+</html>

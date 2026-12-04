@@ -1,10 +1,26 @@
 # 光纤机器人传感仿真实验室
 
-当前版本：**v0.4.0** · [版本更新说明](docs/releases/v0.4.0.md)。
+当前版本：**v0.5.0** · [版本更新说明](docs/releases/v0.5.0.md)。
 
 一个本地运行的 Streamlit 教学实验室，覆盖点式/准分布式 FBG、分布式 Rayleigh/OFDR、φ-OTDR/DAS、Brillouin、Raman、偏振与干涉传感，并将它们用于机器人抓取、触觉、足底平衡、形状重建和结构健康监测。
 
-## 本地打开
+## Windows 便携版
+
+从 [v0.5.0 发布页](https://github.com/LhFang455/fiber-robotics-lab/releases/tag/v0.5.0) 下载 `fiber-robotics-lab-v0.5.0-windows-x64.zip`，完整解压后，双击其中的 `光纤机器人实验室.exe`。请保留旁边的 `_internal` 文件夹。便携版内置 Python 和三维资源，使用系统的 Microsoft Edge WebView2 Runtime。缺少运行时的电脑可从[微软 WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)获取 x64 Evergreen 独立安装程序，在离线电脑安装一次。
+
+实验数据可通过页面的下载按钮另存到本机。关闭桌面窗口会同时结束它启动的本地服务。
+
+要在下次启动时继续，在弯曲标定、连续体形状、结构健康、三维抓取、分布式感知或偏振与干涉页顶部点击 **保存当前实验**。重新打开桌面版，在侧栏 **实验存档 → 打开本机实验存档** 选择保存的 JSON。连续体形状会回到所选纤芯和沿程节点，分布式感知会恢复空间测点、DAS 双采样率和温补设置。有基线 A 的实验会恢复与当前 B 的对照。三维抓取会恢复姿态、物体位置和任务进度。
+
+如需从源码重新打包，在 Windows x64 上进入项目目录，运行以下命令。生成的 ZIP 位于 `dist`。
+
+```powershell
+py -3.12 -m venv .venv-desktop
+.\.venv-desktop\Scripts\python -m pip install -r desktop/requirements.txt
+.\.venv-desktop\Scripts\python desktop/build_windows.py
+```
+
+## 网页版本地打开
 
 本项目为本地运行的 Streamlit 应用，GitHub 页面本身不承载在线演示。请在已安装 Python 3.10+ 的终端中执行。以下给出使用内置 `venv` 的完整命令；若使用其他虚拟环境工具，只需按该工具的方式创建并激活环境，再执行对应代码块中的安装和启动命令。
 
@@ -42,13 +58,15 @@ python -m pip install -r requirements-verified.txt
 
 ### 已验证环境与测试条件
 
-本机已验证环境为 macOS 26.6.2（Apple Silicon）、Python 3.13.9、NumPy 2.4.6、Plotly 6.7.0、Streamlit 1.58.0、pytest 9.0.3。Windows 与 Linux 具备运行条件，但尚未在真实机器完成验收。
+v0.4.0 记录的验证环境为 macOS 26.6.2（Apple Silicon）、Python 3.13.9、NumPy 2.4.6、Plotly 6.7.0、Streamlit 1.58.0、pytest 9.0.3。本地修订版的测试环境为 Windows、Python 3.12.15 和固定依赖。标定页的拖动、位置锁定、键盘、预设和基线联动均在 Chromium 中验证。
 
 在项目根目录、已激活 Python 环境且已安装 `requirements.txt` 的前提下，可执行下列测试；测试不依赖浏览器或网络，但要求仓库中的本地 Three.js 文件保持完整：
 
 ```bash
 python -m pytest tests -p no:cacheprovider
 ```
+
+在 Windows PowerShell 下，请先执行 `$env:PYTHONUTF8 = "1"`，确保读取中文测试资料的子进程也使用 UTF-8。
 
 GitHub Actions 配置会使用 `requirements-verified.txt` 运行 Ruff 与完整测试。本仓库包含的第三方运行时及外部兼容工具边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。项目自身的开源授权仍需在公开分发前单独确定。
 
@@ -78,6 +96,26 @@ GitHub Actions 配置会使用 `requirements-verified.txt` 运行 Ruff 与完整
 六条引导式路线共同覆盖②至⑦的全部内部实验；同一实验可在不同路线中承担基础、对照或汇总任务。每条路线都显示预计时间、前置建议、最终产物，并可下载当前学习记录。
 
 ## 直观模型演示
+
+在 **③ 手部抓取与触觉 → 三维抓取** 依次点击“恢复三维初始姿态”和“三维一键握拳”，打开“拖动物体 · 手掌近景”。沿 X 轴把罐体从 0.0 拖到 +1.0，拇指释放，其余四指保持接触。罐体上的编号与表中的接触指节、位置和反演力一一对应。
+
+下方的五指位移－接触力曲线与拖动同步。白色竖线标出当前位移，绿色色带标出所选轴上连续判定抓稳的采样区间。
+
+![沿 X 轴拖动罐体后，拇指释放，其余四指在罐体上的估算接触位置](docs/images/grasp-object-drag.png)
+
+在 **⑤ 形状与结构监测 → 结构健康** 中载入“局部异常”，沿梁轴拖动缺陷标记。紫色虚线保留对照位置，右侧按测点显示两处的波长漂移与差值。点击“固定当前位置作对照”可更换比较起点。
+
+![六点阵列中，缺陷从 320 mm 移到 80 mm 后各通道的波长响应](docs/images/health-defect-drag.png)
+
+在 **⑦ 电子皮肤与多模态感知 → FBG 光学皮肤** 页首打开“双压头旋转实验”。勾选标准算例，保持 8 通道、8 N 总载荷和 30 mm 间距，拖动任一压头绕质心旋转。对照中心单点加载，双点沿 X 排列时的最大通道绝对差约为 3.22 pm，沿 Y 排列时约为零。
+
+![双压头转到 45°，第 3 和第 6 通道的双点响应均比中心单点低 4.96 pm](docs/images/skin-probe-rotation.png)
+
+在 **② FBG 基础与解调 → 弯曲标定与诊断 → 光纤安装位置** 中载入“理想标定”，拖动光纤穿过中性层，可以直接对照受拉、受压和角度不可反演时的读数。安装位置与本页偏置、温补反演和实验记录同步。
+
+![固定弯曲 45°，将光纤从 +1 mm 拖过中性层至 −1 mm 时的读数变化](docs/images/fiber-placement.gif)
+
+要模拟复装偏差，在 +1.00 mm 处打开“锁定标定位置”，保持 45° 弯曲并把实线拖到 +0.90 mm。虚线保留原位置，温补反演角变为 40.50°，可以直接读出 −0.10 mm 的安装偏差和 −4.50° 的反演角误差。
 
 首页提供“3 分钟看懂光纤感知”，通过足底重心、FBG 温补和稀疏压力重建三章展示成果，可直接进入完整实验。
 

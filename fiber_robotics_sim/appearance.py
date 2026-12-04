@@ -24,4 +24,4 @@ html[data-fiber-light="true"] [data-testid="stCaptionContainer"]{color:#505B66;o
 .st-key-language_toggle button{min-height:28px;padding:3px 10px;width:auto}
 .st-key-language_toggle button p{font-size:13px}
 </style>''' + f'<div id="fiber-appearance-controls" role="group" aria-label="{"Theme" if en else "显示主题"}" data-language-label="{escape(language)}" data-fallback="{escape(fallback)}">{buttons}<span role="status"></span></div>' +
-            '<script>' + Path(__file__).with_name("appearance.js").read_text() + '</script>', unsafe_allow_javascript=True)
+            '<script>' + Path(__file__).with_name("appearance.js").read_text(encoding="utf-8") + '</script>', unsafe_allow_javascript=True)

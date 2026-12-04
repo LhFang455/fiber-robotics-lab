@@ -167,7 +167,7 @@ def diagnose_redundant_fbg(
     length_mm: float,
     fiber_offset_mm: float,
     temperature_change_c: float,
-) -> dict[str, float | list[int]]:
+) -> dict[str, float | list[int] | None]:
     """Detect outliers against the redundant median and estimate angle from healthy channels."""
     shifts = np.asarray(wavelength_shifts_nm, dtype=float)
     if shifts.shape != (4,):
@@ -648,10 +648,10 @@ def estimate_finger_angle_deg(
     length_mm: float,
     fiber_offset_mm: float,
     temperature_change_c: float,
-) -> float:
-    """Estimate a planar constant-curvature finger angle from FBG shifts."""
+) -> float | None:
+    """Estimate the angle; a fiber on the neutral layer cannot sense bending."""
     if abs(fiber_offset_mm) < 1e-12:
-        return 0.0
+        return None
     strain = np.mean(_strain_from_shift(wavelength_shifts_nm, temperature_change_c))
     return float(np.rad2deg(strain / fiber_offset_mm * length_mm))
 
@@ -664,7 +664,7 @@ def simulate_finger(
     temperature_change_c: float,
     noise_nm: float,
     seed: int,
-) -> dict[str, np.ndarray | float]:
+) -> dict[str, np.ndarray | float | None]:
     """Simulate three axial FBGs embedded in a constant-curvature finger."""
     sensor_positions_mm = np.asarray(sensor_positions_mm, dtype=float)
     curvature_per_mm = np.deg2rad(bend_angle_deg) / length_mm
@@ -1184,26 +1184,38 @@ def estimate_multicore_curvature(
     return curvature, direction
 
 
+MULTICORE_NODE_COUNT = 161
+
+
 def _multicore_centerline(
     curvature_per_m: float, bend_direction_deg: float, twist_per_m: float, length_mm: float
 ) -> np.ndarray:
-    """Integrate a centreline whose curvature-vector direction rotates with twist."""
-    count = 161
-    ds_m = length_mm * 1e-3 / (count - 1)
-    point = np.zeros(3)
-    tangent = np.array([0.0, 0.0, 1.0])
-    normal_x = np.array([1.0, 0.0, 0.0])
-    normal_y = np.array([0.0, 1.0, 0.0])
-    points = [point.copy()]
-    base_direction = np.deg2rad(bend_direction_deg)
-    for index in range(1, count):
-        direction = base_direction + twist_per_m * (index - 0.5) * ds_m
-        normal = np.cos(direction) * normal_x + np.sin(direction) * normal_y
-        tangent = tangent + curvature_per_m * normal * ds_m
-        tangent /= np.linalg.norm(tangent)
-        point = point + tangent * ds_m
-        points.append(point.copy())
-    return np.asarray(points) * 1e3
+    """Sample the exact centreline of a rod with constant material curvature and twist."""
+    arc_mm = np.linspace(0.0, length_mm, MULTICORE_NODE_COUNT)
+    if curvature_per_m == 0.0:
+        return np.column_stack((np.zeros_like(arc_mm), np.zeros_like(arc_mm), arc_mm))
+
+    # In the initial (bend normal, binormal, tangent) frame, the rotation
+    # vector per metre is (0, curvature, twist). Integrate the rotated tangent.
+    rate = np.hypot(curvature_per_m, twist_per_m)
+    curvature_fraction = curvature_per_m / rate
+    twist_fraction = twist_per_m / rate
+    arc_m = arc_mm * 1e-3
+    phase = rate * arc_m
+    sinc_phase = np.sinc(phase / np.pi)
+    one_minus_sinc = 1.0 - sinc_phase
+    # Near zero, subtraction loses the small displacement along the binormal.
+    small = np.abs(phase) < 1e-2
+    phase_squared = phase[small] ** 2
+    one_minus_sinc[small] = phase_squared / 6.0 * (1.0 - phase_squared / 20.0)
+
+    normal_mm = 0.5 * curvature_per_m * arc_m * arc_mm * np.sinc(phase / (2.0 * np.pi)) ** 2
+    binormal_mm = arc_mm * curvature_fraction * twist_fraction * one_minus_sinc
+    z_mm = arc_mm * (twist_fraction ** 2 + curvature_fraction ** 2 * sinc_phase)
+    direction = np.deg2rad(bend_direction_deg)
+    cos_dir, sin_dir = np.cos(direction), np.sin(direction)
+    return np.column_stack((normal_mm * cos_dir - binormal_mm * sin_dir,
+                            normal_mm * sin_dir + binormal_mm * cos_dir, z_mm))
 
 
 def simulate_multicore_shape(
@@ -1326,12 +1338,24 @@ def simulate_rayleigh_ofdr(length_mm: float, event_position_mm: float, peak_stra
     return {"position_mm": position, "strain_ue": strain, "raw_strain_ue": raw}
 
 
+SAMPLE_RATES_HZ = (10, 25, 50, 100, 200)
+DAS_CARRIER_HZ = 60.0
+DAS_WINDOW_S = 0.5
+
+
 def simulate_das_event(length_mm: float, event_position_mm: float, frequency_hz: float, sample_rate_hz: int) -> dict[str, np.ndarray]:
     """Teaching phi-OTDR/DAS time-distance response to a local vibration event."""
+    if not np.isfinite(sample_rate_hz) or sample_rate_hz <= 0:
+        raise ValueError("DAS 采样率必须为正数")
     position = np.linspace(0.0, max(10.0, length_mm), 121)
-    time = np.linspace(-.25, .25, max(40, int(sample_rate_hz)), endpoint=False)
+    indices = np.arange(int(np.ceil(DAS_WINDOW_S * sample_rate_hz)))
+    start = -DAS_WINDOW_S / 2
+    time = start + indices / sample_rate_hz
     spatial = np.exp(-.5 * ((position - event_position_mm) / 16.0) ** 2)
-    temporal = np.sin(2 * np.pi * frequency_hz * time) * np.exp(-.5 * (time / .11) ** 2)
+    phase = (start * frequency_hz + indices * frequency_hz / sample_rate_hz) % 1.0
+    carrier = np.sin(2 * np.pi * phase)
+    carrier[phase == 0.5] = 0.0  # Keep exact half-cycle nodes from appearing in the heatmap.
+    temporal = carrier * np.exp(-.5 * (time / .11) ** 2)
     return {"position_mm": position, "time_s": time, "amplitude": temporal[:, None] * spatial[None, :]}
 
 
@@ -1374,7 +1398,8 @@ def simulate_brillouin_raman_compensation(
     compensated_strain = (
         frequency - 10.80 - _BRILLOUIN_TEMP_COEFFICIENT_GHZ_PER_C * raman_temperature
     ) / _BRILLOUIN_STRAIN_COEFFICIENT_GHZ_PER_UE
-    region = np.flatnonzero(true_strain > true_strain.max() * 0.1)
+    peak_strain = true_strain.max()
+    region = true_strain > peak_strain * 0.1 if peak_strain > 0 else slice(None)
 
     def peak_error(estimate: np.ndarray) -> float:
         return float(np.max(np.abs(estimate[region] - true_strain[region])))
@@ -1422,7 +1447,7 @@ def simulate_distributed_mechanism(
         result = simulate_rayleigh_ofdr(fiber_length_mm, event_position_mm, event_strength, 2.0)
         frame = build_sensor_frame(mode, result["position_mm"], result["raw_strain_ue"], result["strain_ue"], _DISTRIBUTED_QUALITY[mode])
     elif mode == "φ-OTDR / DAS":
-        result = simulate_das_event(fiber_length_mm, event_position_mm, 60.0, int(sample_rate_hz))
+        result = simulate_das_event(fiber_length_mm, event_position_mm, DAS_CARRIER_HZ, int(sample_rate_hz))
         frame = build_sensor_frame(mode, result["position_mm"], result["amplitude"], result["amplitude"], _DISTRIBUTED_QUALITY[mode])
     elif mode == "Brillouin":
         result = simulate_brillouin_distribution(fiber_length_mm, min(event_strength, 100.0), event_strength)
@@ -1629,15 +1654,41 @@ def three_d_finger_capsules(
     ]
 
 
-def _capsule_cylinder_clearance(start: np.ndarray, end: np.ndarray, radius: float, center: np.ndarray) -> float:
-    """Approximate a capsule-to-vertical-cylinder signed clearance by axial samples."""
+def _capsule_cylinder_samples(start: np.ndarray, end: np.ndarray, radius: float, center: np.ndarray):
+    """Sample the same clearance field for collision limits and contact markers."""
     samples = np.linspace(0.0, 1.0, 33)[:, None]
     points = start + samples * (end - start)
     radial = np.linalg.norm(points[:, (0, 2)] - center[[0, 2]], axis=1) - (_CAN_RADIUS + radius)
     axial = np.abs(points[:, 1] - center[1]) - _CAN_HALF_LENGTH
     outside = np.hypot(np.maximum(radial, 0.0), np.maximum(axial, 0.0))
     signed = np.where((radial <= 0.0) & (axial <= 0.0), np.maximum(radial, axial), outside)
+    return points, signed
+
+
+def _capsule_cylinder_clearance(start: np.ndarray, end: np.ndarray, radius: float, center: np.ndarray) -> float:
+    _, signed = _capsule_cylinder_samples(start, end, radius, center)
     return float(np.min(signed))
+
+
+def cylinder_contact_marker(links, center):
+    """Project the closest sampled link onto the finite cylinder, in palm coordinates."""
+    best_gap = np.inf
+    for index, link in enumerate(links, start=1):
+        points, gaps = _capsule_cylinder_samples(*link, center)
+        sample = int(np.argmin(gaps))
+        if gaps[sample] < best_gap:
+            best_gap, link_number, point = gaps[sample], index, points[sample]
+    x, y, z = point - center
+    distance = np.hypot(x, z)
+    # Outside the cylinder project onto the side, cap, or rim. Inside it,
+    # choose the nearer surface of the physical can (without capsule padding).
+    if distance >= _CAN_RADIUS or (abs(y) <= _CAN_HALF_LENGTH
+                                   and _CAN_RADIUS - distance <= _CAN_HALF_LENGTH - abs(y)):
+        x, z = (x * _CAN_RADIUS / distance, z * _CAN_RADIUS / distance) if distance else (_CAN_RADIUS, 0.0)
+        y = np.clip(y, -_CAN_HALF_LENGTH, _CAN_HALF_LENGTH)
+    else:
+        y = np.copysign(_CAN_HALF_LENGTH, y)
+    return {"link": link_number, "xyz": (center + (x, y, z)).tolist()}
 
 
 def _finger_collision_clearance(finger_index: int, joint_angles_deg: tuple[float, ...], center: np.ndarray) -> float:

@@ -1,0 +1,7 @@
+{
+  "#### 缺陷位置与测点响应 · 三维拖动实验": "#### Drag the defect · Sensor responses",
+  "缺陷位置与测点响应 · 三维拖动实验": "Drag the defect · Sensor responses",
+  "固定当前位置作对照": "Use current position as reference",
+  "当前为健康基线，移动位置时各通道读数保持不变。选择“局部异常”并点击“载入健康场景”，即可观察缺陷移动的影响。": "The beam is healthy. Moving the position leaves all readings unchanged. Select Local Anomaly and click Load structural-health scene to see how moving the defect changes the readings.",
+  "载入场景会同步本页输入、对照位置以及侧栏温度、波长噪声和随机种子。": "Loading a scenario updates the page inputs, reference position, temperature, wavelength noise and random seed."
+}

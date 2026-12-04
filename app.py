@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 
 import numpy as np
 # Finish pandas initialization before Plotly inspects it during overlapping reruns.
@@ -12,6 +13,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from fiber_robotics_sim import (
+    desktop_records, grasp_drag, health_drag,
     sidebar_design, appearance, user_manual, render_scope, demo_views, embedded_view, eskin, eskin_experiments, eskin_visuals, experiments, models, visuals,
     showcase, meeting_showcase, selection_values, i18n, i18n_streamlit, thumb_inspector, foot_inspector, shape_inspector, health_inspector, distributed_inspector, skin_inspector, pressure_inspector, dynamic_inspector, taxel_inspector, pressure_comparison, taxel_comparison, skin_comparison, dynamic_comparison,
 )
@@ -49,8 +51,13 @@ def open_quick_experiment() -> None:
         st.session_state.quick_experiment = None
 
 
-def experiment_shortcuts(experiment_id: str) -> None:
+DESKTOP_MODE = os.environ.get("FIBER_ROBOTICS_DESKTOP") == "1"
+
+
+def experiment_shortcuts(experiment_id: str):
     st.markdown(f'<span id="start-{experiment_id}"></span>[跳到记录与导出 ↓](#exports-{experiment_id})', unsafe_allow_html=True)
+    if DESKTOP_MODE and experiment_id in ("calibration", "shape", "health", "three-d", "distributed", "optical") and render_scope.visible():
+        return st.empty()
 
 
 def export_heading(experiment_id: str) -> None:
@@ -493,12 +500,13 @@ with st.sidebar:
     }
     for key, value in public_defaults.items():
         st.session_state.setdefault(key, value)
+    desktop_record_slot = st.container() if DESKTOP_MODE else None
     with st.container(key="sidebar_measurements"):
         st.markdown("### 公共测量条件")
         st.caption("第一次先保持默认值。随后只改温度或噪声，观察哪些实验结果受影响。")
         temperature = st.slider("温度变化 ΔT (°C)", -20.0, 50.0, step=0.5, key="global_temperature", help="相对参考温度的变化；非零温差可用于比较温补前后的误差。")
         noise = st.slider("波长测量噪声 σ (nm)", 0.0, 0.020, step=0.0005, format="%.4f", key="global_noise", help="模拟读数抖动，值越大通常越不稳定；0 表示关闭这项测量噪声。")
-        sample_rate = st.select_slider("采样率 (Hz)", options=[10, 25, 50, 100, 200], key="global_sample_rate")
+        sample_rate = st.select_slider("采样率 (Hz)", options=models.SAMPLE_RATES_HZ, key="global_sample_rate")
         with st.expander("更多测量设置", expanded=False):
             drift = st.slider("零点漂移 (nm)", 0.0, 0.020, step=0.0005, format="%.4f", key="global_drift")
             failed = st.selectbox("模拟失效通道", ["无", "手部 FBG 1", "手部 FBG 2", "手部 FBG 3", "足底区域 1"], key="global_failed_channel")
@@ -1418,7 +1426,7 @@ with foot_tab:
 
 with calibration_tab:
     st.subheader("FBG 标定与诊断")
-    experiment_shortcuts("calibration")
+    calibration_save_slot = experiment_shortcuts("calibration")
     module_learning_frame(
         '理解弯曲、温补与故障诊断。',
         '先载入“理想标定”，拖动弯曲角滑块；保存基线后，再调侧栏温度比较温补结果。',
@@ -1429,6 +1437,8 @@ with calibration_tab:
         ("hand_bend_angle", 0.0),
         ("calibration_length", 80.0),
         ("calibration_offset", 1.0),
+        ("calibration_reference_offset", None),
+        ("calibration_position_locked", False),
         ("calibration_attachment", "嵌入式"),
         ("calibration_redundant_angle", 45.0),
         ("calibration_fault_mode", "无"),
@@ -1461,6 +1471,13 @@ with calibration_tab:
         for parameter, key in parameter_keys.items():
             value = parameters[parameter]
             st.session_state[key] = value if parameter in ("attachment", "failed_channel", "seed") else float(value)
+        reference = parameters.get("calibrated_offset_mm")
+        st.session_state.calibration_reference_offset = reference
+        st.session_state.calibration_position_locked = reference is not None
+    def toggle_calibration_position() -> None:
+        st.session_state.calibration_reference_offset = (
+            st.session_state.calibration_offset if st.session_state.calibration_position_locked else None
+        )
     def load_calibration_preset() -> None:
         apply_calibration_parameters(experiments.PRESETS[st.session_state.calibration_preset])
     def save_calibration_baseline(record: dict) -> None:
@@ -1481,7 +1498,11 @@ with calibration_tab:
             attachment = st.selectbox("光纤连接方式", list(experiments.ATTACHMENT_GAINS), key="calibration_attachment")
         st.write(f"当前测量条件：温差 {temperature:g} °C · 噪声 {noise:.4f} nm · 种子 {int(seed)}")
         st.caption(f"几何：{length:g} mm · 偏置 {offset:g} mm · {attachment}。温度和噪声在侧栏调节。")
-    current_experiment = experiments.run_calibration({parameter: st.session_state[key] for parameter, key in parameter_keys.items()})
+    calibration_parameters = {parameter: st.session_state[key] for parameter, key in parameter_keys.items()}
+    reference = st.session_state.calibration_reference_offset
+    if reference is not None:
+        calibration_parameters["calibrated_offset_mm"] = reference
+    current_experiment = experiments.run_calibration(calibration_parameters)
     with fbg_demo_slot:
         demo_views.render_demo("fbg", current_experiment["parameters"])
     result = current_experiment["results"]
@@ -1498,8 +1519,29 @@ with calibration_tab:
     metric_c.metric("FBG 融合角", "不可反演" if not result["identifiable"] else f"{result['estimated_angle_deg']:.2f} °",
                     None if not result["identifiable"] else f"误差 {result['error_deg']:+.2f} °")
     metric_d.metric("连接传力系数", f"{gain:.2f}")
-    if not result["identifiable"]:
+    if not result["identifiable"] and reference is not None:
+        st.warning("锁定的标定位置在中性层，标定灵敏度为零，无法反演角度。解锁后可在非零位置重新锁定。")
+    elif not result["identifiable"]:
         st.warning("光纤位于中性层（偏置为 0），本模型没有弯曲应变信号，无法反演角度；零读数不代表手指未弯曲。请在进阶设置中改为非零偏置。")
+    elif reference is not None and not result["bending_observable"]:
+        st.warning("实际光纤位于中性层，弯曲不产生轴向应变。仪表仍按锁定位置换算，显示值无法反映真实弯曲角。")
+    st.subheader("光纤安装位置 · 三维交互实验")
+    st.toggle("锁定标定位置", key="calibration_position_locked", on_change=toggle_calibration_position,
+              help="锁定时记住当前偏置，用它反演角度。拖动实线改变实际安装位置，虚线保留标定位置。解锁后角度反演重新使用实际位置。")
+    if render_scope.visible():
+        from fiber_robotics_sim.installation_view import render_installation
+
+        def apply_installation_offset(offset_mm: float) -> None:
+            st.session_state.calibration_offset = offset_mm
+
+        st.caption("先载入“理想标定”或设置非零弯曲角，再拖动截面中的光纤穿过中性层。松开后，本页读数、基线比较和导出均使用新的安装位置。")
+        render_installation(
+            current_experiment["parameters"],
+            experiments.installation_readings(current_experiment["parameters"]),
+            i18n_streamlit.language(),
+            apply_installation_offset,
+            centerline_xy_mm=finger["centerline_xy_mm"],
+        )
     calibration_chart = go.Figure()
     calibration_chart.add_bar(name="原始读数", x=["FBG 1", "FBG 2", "FBG 3"], y=result["raw_shifts_nm"])
     calibration_chart.add_bar(name="扣除已知温漂", x=["FBG 1", "FBG 2", "FBG 3"], y=result["compensated_shifts_nm"])
@@ -1535,6 +1577,13 @@ with calibration_tab:
             old, new = baseline["parameters"][parameter], current_experiment["parameters"][parameter]
             if old != new:
                 comparison_rows.append({"已改变的条件": label, "基线 A": str(old), "当前 B": str(new)})
+        old_reference = baseline["parameters"].get("calibrated_offset_mm")
+        if old_reference != reference:
+            comparison_rows.append({
+                "已改变的条件": "锁定标定位置 (mm)",
+                "基线 A": "随实际位置" if old_reference is None else str(old_reference),
+                "当前 B": "随实际位置" if reference is None else str(reference),
+            })
         if comparison_rows:
             st.dataframe(comparison_rows, hide_index=True, width="stretch")
         else:
@@ -1607,11 +1656,13 @@ with calibration_tab:
             st.write("这里用高斯传递函数表示接触力向光纤的传递。它能帮助理解传感器位置、封装刚度与可辨识性，但不能替代软材料非线性、胶层、摩擦和滞后的实验标定。")
         tab_jump_button(2, "下一步 → 手部：三维抓取", "hand_navigation", "三维抓取")
 
+    desktop_records.render_save(calibration_save_slot, desktop_records.CALIBRATION)
+
 with hand_3d_tab:
     @i18n_streamlit.fragment
     def render_spatial_grasp():
         st.subheader("三维抓取传感：独立接触与 FBG 读数")
-        experiment_shortcuts("three-d")
+        grasp_save_slot = experiment_shortcuts("three-d")
         module_learning_frame(
             '理解三维位置、14 个指节触觉通道和掌心通道如何共同决定抓稳状态。',
             '点击“开始三维寻找与抓取任务”，逐次点击“执行下一步”；未抓稳时先看缺少哪个接触条件。',
@@ -1767,7 +1818,9 @@ with hand_3d_tab:
                 return
             if phase == "搬运目标":
                 set_three_d_grasp_pose(False)
-                st.session_state.three_d_can_x = st.session_state["three_d_reach_x"] + 1.4
+                reach_x = st.session_state["three_d_reach_x"]
+                # At the positive workspace edge, place the can toward the interior.
+                st.session_state.three_d_can_x = round(reach_x + (1.4 if reach_x <= 1.6 else -1.4), 1)
                 st.session_state.three_d_task_phase = models.next_grasp_task_phase(phase, True)
                 return
             if phase == "松开并放置":
@@ -1878,29 +1931,34 @@ with hand_3d_tab:
         ]
         with display:
             st.markdown("#### 三维交互视图")
-            if three_d_fbg_decision["is_grasped"]:
-                st.success("FBG 已抓稳：掌心、拇指及至少两根其余手指达到触觉阈值。")
+            if st.toggle("拖动物体 · 手掌近景", key="three_d_drag_enabled"):
+                if render_scope.visible():
+                    grasp_drag.render(three_d_target_world, three_d_hand_reach, three_d_finger_joints,
+                                      three_d_joints, temperature, current_three_d_grasp_is_verified)
             else:
-                st.warning("尚未满足：" + "、".join(name for name, passed, _, _ in grasp_conditions if not passed) + "。")
-            embedded_view.render_html(
-                visuals.anthropomorphic_hand_html(
-                    st.session_state.three_d_action,
-                    three_d_joints,
-                    three_d_curls,
-                    bool(three_d_fbg_decision["is_grasped"]),
-                    can_offset=three_d_target_world,
-                    previous_can_offset=st.session_state.three_d_previous_target,
-                    shoulder_offset=three_d_hand_reach,
-                    previous_shoulder_offset=st.session_state.three_d_previous_reach,
-                    finger_curl_gain=1.0,
-                    finger_joint_angles_deg=three_d_render_finger_joints,
-                    previous_joint_angles_deg=st.session_state.three_d_previous_arm_joints,
-                    previous_finger_joint_angles_deg=st.session_state.three_d_previous_finger_joints,
-                    animate=st.session_state.get("smooth_animation", True),
-                ),
-                key="spatial-hand", height=560, title="三维抓取视图",
-            )
-            st.caption("拖动模型可旋转视角；滚轮缩放保持关闭。物体保持世界坐标，寻找程序移动手部抓取包络至目标。")
+                if three_d_fbg_decision["is_grasped"]:
+                    st.success("FBG 已抓稳：掌心、拇指及至少两根其余手指达到触觉阈值。")
+                else:
+                    st.warning("尚未满足：" + "、".join(name for name, passed, _, _ in grasp_conditions if not passed) + "。")
+                embedded_view.render_html(
+                    visuals.anthropomorphic_hand_html(
+                        st.session_state.three_d_action,
+                        three_d_joints,
+                        three_d_curls,
+                        bool(three_d_fbg_decision["is_grasped"]),
+                        can_offset=three_d_target_world,
+                        previous_can_offset=st.session_state.three_d_previous_target,
+                        shoulder_offset=three_d_hand_reach,
+                        previous_shoulder_offset=st.session_state.three_d_previous_reach,
+                        finger_curl_gain=1.0,
+                        finger_joint_angles_deg=three_d_render_finger_joints,
+                        previous_joint_angles_deg=st.session_state.three_d_previous_arm_joints,
+                        previous_finger_joint_angles_deg=st.session_state.three_d_previous_finger_joints,
+                        animate=st.session_state.get("smooth_animation", True),
+                    ),
+                    key="spatial-hand", height=560, title="三维抓取视图",
+                )
+                st.caption("拖动模型可旋转视角；滚轮缩放保持关闭。物体保持世界坐标，寻找程序移动手部抓取包络至目标。")
             with st.container(key="three_d_grasp_metrics"):
                 three_d_metrics = st.columns(4)
                 three_d_metrics[0].metric("FBG 触觉接触手指", f"{len(three_d_fbg_decision['contact_fingers'])} / 5")
@@ -2042,6 +2100,7 @@ with hand_3d_tab:
             with st.expander("三维传感模型边界"):
                 st.write("这里的接触力来自指尖到圆柱抓取包络的三维距离与屈曲角，作为光纤抓取传感教学模型。它不等同于刚体接触求解、摩擦锥或真实力控，需要结合传感器封装与实验数据标定。")
         st.session_state["current_grasp_is_grasped"] = bool(three_d_fbg_decision["is_grasped"])
+        desktop_records.render_save(grasp_save_slot, desktop_records.GRASP)
         if st.button("下一步 → 结构健康", key="tab_jump_4_下一步 → 结构健康", use_container_width=True):
             select_main_tab(LAB_LABELS[4], "structure_navigation", "结构健康")
             st.rerun(scope="app")
@@ -2050,7 +2109,7 @@ with hand_3d_tab:
 
 with shape_tab:
     st.subheader("三芯光纤的连续体机器人 3D 形状重建")
-    experiment_shortcuts("shape")
+    shape_save_slot = experiment_shortcuts("shape")
     module_learning_frame(
         '理解三芯差分波长如何反演曲率与弯曲方向，并量化整条中心线误差。',
         '先保持默认条件，只改变曲率，再改变弯曲方向；观察真实形状与重建形状的差别。',
@@ -2094,7 +2153,7 @@ with shape_tab:
         )
     shape_record = experiments.run_shape_experiment({
         "curvature_per_m": curvature, "direction_deg": direction,
-        "twist_per_m": twist, "length_mm": shape_length, "core_radius_um": 125.0,
+        "twist_per_m": twist, "length_mm": shape_length, "core_radius_um": experiments.SHAPE_CORE_RADIUS_UM,
         "temperature_c": temperature, "noise_nm": noise,
         "core_temperature_gradient_c": core_temperature_gradient, "seed": int(seed),
     })
@@ -2153,6 +2212,7 @@ with shape_tab:
                 f"{shape_results['centerline_rmse_mm']:.3f} mm", f"{shape_results['tip_error_mm']:.3f} mm",
             ],
         }, hide_index=True, width="stretch")
+    desktop_records.render_save(shape_save_slot, desktop_records.SHAPE)
     shape_download_a, shape_download_b = st.columns(2)
     shape_download_a.download_button(
         "下载形状重建 CSV", experiments.shape_csv_bytes(shape_record),
@@ -2171,14 +2231,13 @@ with shape_tab:
 
 with health_tab:
     st.subheader("机械臂结构健康监测：点式 FBG 阵列局部异常定位")
-    experiment_shortcuts("health")
+    health_save_slot = experiment_shortcuts("health")
     module_learning_frame(
         '区分‘检测到异常’与‘异常定位准确’，并理解阵列密度对定位区间的影响。',
         '先载入正常场景，再增加异常程度并移动异常位置；观察传感点能否定位异常。',
         '核对真实异常位置、可疑位置、定位误差、定位区间和检测是否符合设定。',
         '‘需检查’是教学阈值触发，不是裂纹确认、寿命预测或结构安全结论。',
     )
-    health_demo_slot = st.container()
     for key, value in (
         ("arm_load", 80.0), ("anomaly_position", 320.0),
         ("anomaly_severity", 0.0), ("arm_fbg_count", 6),
@@ -2189,6 +2248,7 @@ with health_tab:
         preset = experiments.HEALTH_PRESETS[st.session_state.health_preset]
         st.session_state.arm_load = preset["load_n"]
         st.session_state.anomaly_position = preset["anomaly_position_mm"]
+        st.session_state.health_reference_mm = preset["anomaly_position_mm"]
         st.session_state.anomaly_severity = preset["anomaly_severity"]
         st.session_state.arm_fbg_count = preset["sensor_count"]
         st.session_state.global_temperature = preset["temperature_c"]
@@ -2200,11 +2260,14 @@ with health_tab:
         st.selectbox("推荐实验场景", list(experiments.HEALTH_PRESETS), key="health_preset")
     with health_load_column:
         st.button("载入健康场景", key="load_health_preset", on_click=load_health_preset, width="stretch")
-    st.caption("载入场景会同步本页输入以及侧栏温度、波长噪声和随机种子；异常位置参数仅在异常程度大于 0 且形成有效定位时参与对照。")
+    st.caption("载入场景会同步本页输入、对照位置以及侧栏温度、波长噪声和随机种子。")
+    health_drag_slot = st.container()
     health_left, health_right = st.columns([1, 2])
+    health_demo_slot = st.container()
     with health_left:
         arm_load = st.slider("机械臂载荷 (N)", 0.0, 160.0, step=5.0, key="arm_load")
-        anomaly_position = st.slider("局部异常位置 (mm)", 0.0, 520.0, step=5.0, key="anomaly_position")
+        anomaly_position = st.slider("局部异常位置 (mm)", 0.0, float(health_drag.LENGTH_MM),
+                                     step=float(health_drag.STEP_MM), key="anomaly_position")
         anomaly_severity = st.slider("异常程度", 0.0, 1.0, step=0.05, key="anomaly_severity")
         fbg_count = st.select_slider("FBG 阵列密度（数量）", options=[4, 6, 8], key="arm_fbg_count")
     health_record = experiments.run_health_experiment({
@@ -2212,6 +2275,9 @@ with health_tab:
         "anomaly_severity": anomaly_severity, "sensor_count": int(fbg_count),
         "temperature_c": temperature, "noise_nm": noise, "seed": int(seed),
     })
+    if render_scope.visible():
+        with health_drag_slot:
+            health_drag.render(health_record["parameters"])
     with health_demo_slot:
         demo_views.render_demo("health", {**health_record["parameters"], "inspection_channel": st.session_state.get("health_inspect_channel", 0)})
     health_results = health_record["results"]
@@ -2261,6 +2327,7 @@ with health_tab:
         for key, value in (
             ("arm_load", 80.0),
             ("anomaly_position", 320.0),
+            ("health_reference_mm", 320.0),
             ("anomaly_severity", 0.0),
             ("arm_fbg_count", 6),
         ):
@@ -2327,11 +2394,12 @@ with health_tab:
             st.caption("连续 Rayleigh 曲线能直接读出峰的位置与宽度；点式 FBG 只能给出最近传感器的定位区间（约为间距一半），间距越密区间越小。")
         else:
             st.info("当前未形成有效异常定位，因此不生成基于伪峰值的分布式定位对比。")
+    desktop_records.render_save(health_save_slot, desktop_records.HEALTH)
     tab_jump_button(5, "下一步 → 分布式感知", "optics_navigation", "分布式感知")
 
 with distributed_tab:
     st.subheader("分布式光纤感知：连续空间上的应变、振动与温度")
-    experiment_shortcuts("distributed")
+    distributed_save_slot = experiment_shortcuts("distributed")
     module_learning_frame(
         '比较四种分布式观测机制。',
         '载入 Rayleigh 局部应变场景，再移动事件位置；之后改变空间采样间隔比较定位。',
@@ -2340,24 +2408,18 @@ with distributed_tab:
     )
     distributed_demo_slot = st.container()
     st.caption("本页以四类教学解析模型对比不同散射机制的观测量：Rayleigh/OFDR 连续应变、φ-OTDR/DAS 振动事件、Brillouin 频移、Raman 分布式温度。")
-    distributed_widget_keys = {
-        "mode": "distributed_mode",
-        "fiber_length_mm": "distributed_fiber_length",
-        "event_position_mm": "distributed_event_position",
-        "event_strength": "distributed_event_strength",
-        "spatial_spacing_mm": "distributed_spatial_spacing",
-        "sample_rate_hz": "global_sample_rate",
-    }
-    for parameter, key in distributed_widget_keys.items():
+    for parameter, key in desktop_records.DISTRIBUTED_INPUTS.items():
         st.session_state.setdefault(
             key, experiments.DISTRIBUTED_PRESETS["Rayleigh 局部应变"][parameter]
         )
 
     def load_distributed_preset() -> None:
-        for parameter, key in distributed_widget_keys.items():
-            st.session_state[key] = experiments.DISTRIBUTED_PRESETS[
-                st.session_state.distributed_preset
-            ][parameter]
+        preset = experiments.DISTRIBUTED_PRESETS[st.session_state.distributed_preset]
+        for parameter, key in desktop_records.DISTRIBUTED_INPUTS.items():
+            st.session_state[key] = preset[parameter]
+        if preset["mode"] == "φ-OTDR / DAS":
+            positions = experiments.run_distributed_experiment(preset)["results"]["profile_position_mm"]
+            st.session_state.distributed_inspect_index = int(np.argmin(np.abs(np.asarray(positions) - preset["event_position_mm"])))
 
     distributed_preset_column, distributed_load_column = st.columns([2, 1])
     distributed_preset_column.selectbox(
@@ -2370,7 +2432,7 @@ with distributed_tab:
     st.caption("载入场景会同步机制、事件参数、空间采样间隔和侧栏采样率；保存基线后可量化采样变化带来的定位误差。")
     distributed_left, distributed_right = st.columns([1, 2])
     with distributed_left:
-        distributed_mode = st.selectbox("分布式机制", ["Rayleigh/OFDR", "φ-OTDR / DAS", "Brillouin", "Raman"], key="distributed_mode")
+        distributed_mode = st.selectbox("分布式机制", experiments.DISTRIBUTED_MODES, key="distributed_mode")
         fiber_length = st.slider("分布式光纤长度 (mm)", 100.0, 800.0, step=10.0, key="distributed_fiber_length")
         event_position = st.slider("局部事件位置 (mm)", 0.0, 800.0, step=5.0, key="distributed_event_position")
         event_strength = st.slider("局部应变 / 温度幅值", 0.0, 1000.0, step=10.0, key="distributed_event_strength")
@@ -2398,12 +2460,11 @@ with distributed_tab:
             curve_kind = {"Rayleigh/OFDR": "Rayleigh", "Brillouin": "Brillouin", "Raman": "Raman"}[distributed_mode]
             st.plotly_chart(visuals.distributed_curve_figure(distributed_result, curve_kind), width="stretch")
         st.caption(distributed_record["results"]["model_note"])
-    compare_all = st.checkbox("四机制对比视图（同一事件参数）", value=False)
+    compare_all = st.checkbox("四机制对比视图（同一事件参数）", key="distributed_compare_all")
     if compare_all:
-        distributed_modes = ["Rayleigh/OFDR", "φ-OTDR / DAS", "Brillouin", "Raman"]
         for row_start in range(0, 4, 2):
             comparison_columns = st.columns(2)
-            for column, mode in zip(comparison_columns, distributed_modes[row_start:row_start + 2]):
+            for column, mode in zip(comparison_columns, experiments.DISTRIBUTED_MODES[row_start:row_start + 2]):
                 result, frame = models.simulate_distributed_mechanism(
                     mode, fiber_length, event_position, event_strength, int(sample_rate)
                 )
@@ -2493,10 +2554,13 @@ with distributed_tab:
     with st.expander("Brillouin × Raman：温度伪装成应变的温补解耦"):
         compensation_left, compensation_right = st.columns([1, 2])
         with compensation_left:
-            strain_peak = st.slider("真实应变峰值 (με)", 0.0, 800.0, 400.0, 10.0)
-            ambient_temperature = st.slider("环境温度变化 (°C)", -10.0, 10.0, 5.0, 0.5)
-            local_temperature_rise = st.slider("局部温升 (°C)", 0.0, 30.0, 15.0, 1.0)
-            raman_temperature_noise = st.slider("Raman 温度噪声 (°C)", 0.0, 2.0, 0.2, 0.05)
+            for key, default in (("distributed_comp_strain", 400.), ("distributed_comp_ambient", 5.),
+                                 ("distributed_comp_rise", 15.), ("distributed_comp_noise", .2)):
+                st.session_state.setdefault(key, default)
+            strain_peak = st.slider("真实应变峰值 (με)", 0.0, 800.0, step=10.0, key="distributed_comp_strain")
+            ambient_temperature = st.slider("环境温度变化 (°C)", -10.0, 10.0, step=0.5, key="distributed_comp_ambient")
+            local_temperature_rise = st.slider("局部温升 (°C)", 0.0, 30.0, step=1.0, key="distributed_comp_rise")
+            raman_temperature_noise = st.slider("Raman 温度噪声 (°C)", 0.0, 2.0, step=0.05, key="distributed_comp_noise")
         compensation = models.simulate_brillouin_raman_compensation(
             fiber_length, event_position, strain_peak, ambient_temperature,
             local_temperature_rise, temperature_noise_c=raman_temperature_noise, seed=int(seed),
@@ -2504,10 +2568,14 @@ with distributed_tab:
         with compensation_right:
             st.plotly_chart(visuals.brillouin_raman_compensation_figure(compensation), width="stretch")
         compensation_a, compensation_b, compensation_c = st.columns(3)
-        compensation_a.metric("未温补峰值误差", f"{float(compensation['naive_peak_error_ue']):.0f} με")
-        compensation_b.metric("温补后峰值误差", f"{float(compensation['compensated_peak_error_ue']):.0f} με")
+        compensation_a.metric("未温补峰值误差" if strain_peak else "未温补最大假应变", f"{float(compensation['naive_peak_error_ue']):.0f} με")
+        compensation_b.metric("温补后峰值误差" if strain_peak else "温补后最大假应变", f"{float(compensation['compensated_peak_error_ue']):.0f} με")
         compensation_c.metric("温度估计 RMSE", f"{float(compensation['temperature_rms_error_c']):.3f} °C")
+        st.caption("峰值误差取真实应变高于其峰值 10% 区域内的最大绝对误差。" if strain_peak else
+                   "真实应变为零，假应变取整条光纤上估计应变绝对值的最大值。")
         st.caption(f"Brillouin 对温度和应变都敏感（本例 1 °C 会伪装成约 22 με 应变）；用 Raman 测出温度后从频移中扣除，才能还原真实应变。{compensation['validation_boundary']}。")
+
+    desktop_records.render_save(distributed_save_slot, desktop_records.DISTRIBUTED)
 
 with fbg_simplus_tab:
     st.subheader("FBG-SimPlus 兼容：通用八列数据适配")
@@ -2695,7 +2763,7 @@ with fbg_simplus_tab:
 
 with polarization_tab:
     st.subheader("偏振与干涉传感：偏振态、旋转与微腔光程差")
-    experiment_shortcuts("optical")
+    optical_save_slot = experiment_shortcuts("optical")
     module_learning_frame(
         '区分偏振 Stokes 状态、Sagnac 旋转相位和 EFPI 微腔长度三类光学观测量。',
         '先载入推荐场景，只改变应力或扭转中的一个参数，观察偏振态和对应指标。',
@@ -2732,9 +2800,6 @@ with polarization_tab:
         gyro_rate = st.slider("角速度 (°/s)", -180.0, 180.0, step=1.0, key="optical_gyro_rate")
         cavity_pressure = st.slider("EFPI 压力 (MPa)", 0.0, 1.0, step=0.01, key="optical_pressure")
         cavity_length = st.slider("EFPI 初始腔长 (μm)", 10.0, 60.0, step=0.5, key="optical_cavity_um")
-    polarization = models.simulate_polarization_sensing(transverse_stress, twist_angle, temperature)
-    gyro = models.simulate_sagnac_gyro(gyro_rate, 120.0)
-    efpi = models.simulate_efpi_pressure(cavity_pressure, cavity_length)
     optical_record = experiments.run_optical_experiment({
         "stress_mpa": transverse_stress, "twist_deg": twist_angle,
         "gyro_rate_deg_s": gyro_rate, "pressure_mpa": cavity_pressure,
@@ -2742,47 +2807,57 @@ with polarization_tab:
     })
     with optical_demo_slot:
         optical_demo_mechanism = st.selectbox(
-            "直观演示机制", ["偏振态", "Sagnac 环路", "EFPI 微腔"], key="optical_demo_mechanism",
+            "直观演示机制", experiments.OPTICAL_MECHANISMS, key="optical_demo_mechanism",
         )
         demo_views.render_demo("optical", {**optical_record["parameters"], "mechanism": optical_demo_mechanism})
     optical_results = optical_record["results"]
-    with pol_right:
-        st.plotly_chart(visuals.polarization_figure(polarization), width="stretch")
-        st.plotly_chart(visuals.efpi_figure(efpi), width="stretch")
-        st.caption("庞加莱球上的向量端点表示偏振态（方位角/椭圆率）；EFPI 谱条纹周期随腔长变化，压力改变腔长使条纹疏密变化。")
     pol_a, pol_b, pol_c = st.columns(3)
-    pol_a.metric("偏振方位角", f"{polarization['azimuth_deg']:.1f} °")
-    pol_b.metric("椭圆率角", f"{polarization['ellipticity_deg']:.1f} °")
-    pol_c.metric("Sagnac 相位差", f"{gyro['phase_shift_rad']:.3e} rad")
+    pol_a.metric("偏振方位角", f"{optical_results['azimuth_deg']:.1f} °")
+    pol_b.metric("椭圆率角", f"{optical_results['ellipticity_deg']:.1f} °")
+    pol_c.metric("Sagnac 相位差", f"{optical_results['sagnac_phase_shift_rad']:.3e} rad")
     optical_a, optical_b, optical_c = st.columns(3)
     optical_a.metric("Stokes 向量", "(" + ", ".join(f"{value:+.2f}" for value in optical_results["stokes"]) + ")")
     optical_b.metric("EFPI 腔长变化", f"{optical_results['cavity_change_nm']:+.1f} nm")
     optical_c.metric("温度引起的椭圆率偏移", f"{optical_results['temperature_ellipticity_offset_deg']:+.2f} °")
     st.caption("偏振态模块用于理解双折射、扭转与温度对 Stokes 参数的影响；Sagnac 相位正负号表示旋转方向，EFPI 展示腔长干涉。均为教学模型，不代表惯导或压力传感器精度。")
     export_heading("optical")
+    optical_download_a, optical_download_b = st.columns(2)
+    optical_download_a.download_button(
+        "下载偏振与干涉 CSV", experiments.optical_csv_bytes(optical_record),
+        "polarization_interference_experiment.csv", "text/csv", on_click="ignore",
+    )
+    optical_download_b.download_button(
+        "下载偏振与干涉报告", experiments.optical_report(optical_record),
+        "polarization_interference_report.txt", "text/plain", on_click="ignore",
+    )
     if st.button("保存当前为光学基线 A", key="save_optical_baseline"):
         st.session_state.optical_baseline = optical_record
     optical_baseline = st.session_state.get("optical_baseline")
+    with pol_right:
+        baseline_results = None
+        baseline_spectrum = None
+        if optical_baseline is not None:
+            baseline_results = optical_baseline["results"]
+            params_a = optical_baseline["parameters"]
+            baseline_spectrum = models.simulate_efpi_pressure(params_a["pressure_mpa"], params_a["cavity_um"])
+        current_spectrum = models.simulate_efpi_pressure(cavity_pressure, cavity_length)
+        st.plotly_chart(visuals.polarization_figure(optical_results, baseline_results),
+                        key="optical_stokes_plot", width="stretch")
+        st.plotly_chart(visuals.efpi_figure(current_spectrum, baseline_spectrum),
+                        key="optical_efpi_plot", width="stretch")
+        if optical_baseline is not None:
+            st.caption("虚线表示基线 A，实线表示当前 B。点击图例可隐藏或显示其中一组；在光谱上悬停可比较同一波长的强度。")
+        else:
+            st.caption("庞加莱球上的向量端点表示偏振态（方位角/椭圆率）；EFPI 谱条纹周期随腔长变化，压力改变腔长使条纹疏密变化。")
     if optical_baseline is not None:
-        baseline_parameters = optical_baseline["parameters"]
-        baseline_results = optical_baseline["results"]
         st.markdown("#### 基线 A 与当前 B")
-        st.dataframe({
-            "指标": ["横向应力", "扭转", "温度变化", "角速度", "EFPI 压力", "偏振方位角", "椭圆率角", "Sagnac 相位差", "EFPI 腔长变化"],
-            "基线 A": [
-                f"{baseline_parameters['stress_mpa']:.1f} MPa", f"{baseline_parameters['twist_deg']:.1f}°",
-                f"{baseline_parameters['temperature_c']:.1f}°C", f"{baseline_parameters['gyro_rate_deg_s']:.1f} °/s",
-                f"{baseline_parameters['pressure_mpa']:.2f} MPa", f"{baseline_results['azimuth_deg']:.2f}°",
-                f"{baseline_results['ellipticity_deg']:.2f}°", f"{baseline_results['sagnac_phase_shift_rad']:.3e} rad",
-                f"{baseline_results['cavity_change_nm']:+.2f} nm",
-            ],
-            "当前 B": [
-                f"{transverse_stress:.1f} MPa", f"{twist_angle:.1f}°", f"{temperature:.1f}°C",
-                f"{gyro_rate:.1f} °/s", f"{cavity_pressure:.2f} MPa", f"{optical_results['azimuth_deg']:.2f}°",
-                f"{optical_results['ellipticity_deg']:.2f}°", f"{optical_results['sagnac_phase_shift_rad']:.3e} rad",
-                f"{optical_results['cavity_change_nm']:+.2f} nm",
-            ],
-        }, hide_index=True, width="stretch")
+        comparison = pd.DataFrame(experiments.optical_comparison_rows(optical_baseline, optical_record))
+        st.caption("变化量为 B − A。偏振方位角按 180° 周期取最短有向角差，范围为 [−90°, 90°)。")
+        st.download_button("下载光学 A/B 对照 CSV", comparison.to_csv(index=False).encode("utf-8-sig"),
+                           "polarization_interference_comparison.csv", "text/csv", on_click="ignore")
+        st.dataframe(comparison.style.format({"基线 A": "{:.6g}", "当前 B": "{:.6g}", "变化量 Δ": "{:+.6g}"}),
+                     hide_index=True, width="stretch")
+    desktop_records.render_save(optical_save_slot, desktop_records.OPTICAL)
     with st.expander("机制响应曲线与可辨识性", expanded=False):
         st.plotly_chart(visuals.optical_response_scan_figure(120.0, cavity_length), width="stretch")
         st.markdown(
@@ -2796,16 +2871,6 @@ with polarization_tab:
         polarization_map = models.simulate_polarization_map(temperature_change_c=temperature)
         st.plotly_chart(visuals.polarization_map_figure(polarization_map), width="stretch")
         st.caption("横轴是光纤扭转、纵轴是横向应力，颜色表示该组合下的偏振方位角（左）与椭圆率角（右）；把上方滑块调到图中任意一点，单点图会显示对应的偏振态。")
-    optical_download_a, optical_download_b = st.columns(2)
-    optical_download_a.download_button(
-        "下载偏振与干涉 CSV", experiments.optical_csv_bytes(optical_record),
-        "polarization_interference_experiment.csv", "text/csv",
-    )
-    optical_download_b.download_button(
-        "下载偏振与干涉报告", experiments.optical_report(optical_record),
-        "polarization_interference_report.txt", "text/plain",
-    )
-
 with chain_tab:
     st.subheader("解调器与实时数据链路：波长峰值 → 滤波温补 → 状态 → 控制")
     experiment_shortcuts("chain")
@@ -3235,6 +3300,7 @@ with eskin_lab:
             '观察波长空间分布、温度共模、估计载荷和压力质心定位误差。',
             '双点接触只评价载荷质心，不声称仅凭当前响应唯一分离两个接触点。',
         )
+        skin_rotation_slot = st.container()
         skin_demo_slot = st.container()
         fbg_controls, fbg_display = st.columns([1.0, 1.7], gap="large")
         with fbg_controls:
@@ -3278,7 +3344,8 @@ with eskin_lab:
         st.dataframe(eskin_experiments.eskin_result_records("光学皮肤", fbg_skin_result), width="stretch", hide_index=True)
         demo_views.inspector_navigation("skin")
         skin_inspector.render(fbg_skin_result, skin_width, skin_height, touches)
-        skin_comparison.render(skin_width, skin_height, receptive_width, sum(t[2] for t in touches), fbg_noise_nm)
+        with skin_rotation_slot:
+            skin_comparison.render(skin_width, skin_height, receptive_width, sum(t[2] for t in touches), fbg_noise_nm)
         current_fbg_metrics = {
             "载荷误差 (N)": round(fbg_skin_result["load_error_n"], 4),
             "质心定位误差 (mm)": round(fbg_skin_result["location_error_mm"], 3),
@@ -3518,3 +3585,10 @@ with eskin_lab:
         "以上链接只作为延伸阅读。本网站未复制论文模型、数据或性能结论；"
         "当前实现用于展示可检查的传感链和评价方法。"
     )
+
+if desktop_record_slot is not None:
+    def open_desktop_experiment(page):
+        select_main_tab(*EXPERIMENT_TARGETS[page])
+
+    with desktop_record_slot:
+        desktop_records.render_open(open_desktop_experiment)

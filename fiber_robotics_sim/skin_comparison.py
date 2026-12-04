@@ -3,27 +3,15 @@
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
-from . import eskin
+from . import eskin, skin_rotation
 
 
 @st.cache_data(show_spinner=False, max_entries=24)
-def compare(width, height, receptive, force, separation):
-    center = (width / 2, height / 2)
-    single = [(*center, force)]
-    double = [
-        (center[0] - separation / 2, center[1], force / 2),
-        (center[0] + separation / 2, center[1], force / 2),
-    ]
+def compare(width, height, receptive, force, separation, angle_deg=0):
+    single, double = skin_rotation.contact_hypotheses(width, height, force, separation, angle_deg)
     cases = []
     for n in (4, 8, 16):
-        p = dict(
-            sensor_count=n,
-            skin_width_mm=width,
-            skin_height_mm=height,
-            receptive_width_mm=receptive,
-            temperature_c=25.0,
-            noise_nm=0.0,
-        )
+        p = skin_rotation.model_parameters(width, height, receptive, n)
         a = eskin.simulate_fbg_skin(touch_points=single, **p)
         b = eskin.simulate_fbg_skin(touch_points=double, **p)
         delta = b["compensated_shift_nm"] - a["compensated_shift_nm"]
@@ -111,25 +99,55 @@ def figures(case, single, double, width, height):
     return fig, signals
 
 
+@st.cache_data(show_spinner=False, max_entries=16)
+def _rotation_frames(width, height, receptive, force, separation, n):
+    from .skin_rotation import rotation_payload
+
+    return rotation_payload(width, height, receptive, force, separation, n)
+
+
+def _set_rotation_angle(angle):
+    st.session_state.skin_compare_angle = angle
+
+
 def render(width, height, receptive, force, noise):
-    st.markdown("#### 单点与双点可辨识性对照")
-    if not st.checkbox("展开同合力同质心对照", key="skin_compare_enabled"):
-        st.caption("比较中心单点与对称双点，检查通道响应是否保留接触分布信息。")
+    from . import i18n_streamlit, render_scope
+
+    st.markdown("#### 双压头旋转 · 单点与双点对照")
+    if not st.checkbox("打开双压头旋转实验", key="skin_compare_enabled"):
         return
-    fraction = st.slider(
-        "对照双点间距 / 皮肤宽度", 0.0, 0.8, 0.4, 0.05, key="skin_compare_separation"
+    standard = st.checkbox(
+        "使用标准算例（8 N，间距 30 mm）", key="skin_rotation_standard",
+        on_change=_set_rotation_angle, args=(0,),
     )
+    if standard:
+        width, height, receptive, force, separation = 80.0, 60.0, 18.0, 8.0, 30.0
+    else:
+        fraction = st.slider(
+            "对照双点间距 / 皮肤宽度", 0.0, 0.8, 0.4, 0.05, key="skin_compare_separation"
+        )
+        separation = fraction * width
     n = st.selectbox("查看对照阵列", (4, 8, 16), index=1, key="skin_compare_count")
     if force <= 0:
-        st.info("当前总载荷为零，载荷质心未定义；请提高上方有效接触载荷后进行对照。")
+        st.info("当前总载荷为零，载荷质心未定义。请在主实验中提高接触载荷，或勾选标准算例。")
         return
-    cases, single, double = compare(width, height, receptive, force, fraction * width)
+    fits_rotation = separation <= min(width, height)
+    if not fits_rotation or separation == 0:
+        _set_rotation_angle(0)
+    angle = st.slider("双压头方向角 (°)", 0, 180, key="skin_compare_angle",
+                      disabled=not fits_rotation or separation == 0)
+    if not fits_rotation:
+        st.info(f"当前间距超过皮肤短边，保留原间距做水平对照。将间距减至 {min(width, height):g} mm 以内即可旋转。")
+    elif render_scope.visible():
+        from .skin_rotation_view import render_rotation
+
+        payload = _rotation_frames(width, height, receptive, force, separation, n)
+        render_rotation(payload, angle, i18n_streamlit.language(), _set_rotation_angle)
+    cases, single, double = compare(width, height, receptive, force, separation, angle)
     case = next(c for c in cases if c["n"] == n)
     st.caption(
-        f"模拟假设 · 两组总载荷均为 {force:.2f} N，真实质心均为 ({width / 2:.2f}, {height / 2:.2f}) mm；双点间距 {fraction * width:.2f} mm，各承受 {force / 2:.2f} N。沿用当前尺寸、感受野宽度 {receptive:.1f} mm 与有效接触总载荷；接触位置在本对照中重新规定，不使用上方位置。"
-    )
-    st.caption(
-        "两组均固定 25°C、无噪声，隔离接触分布的影响；上方温度不用于此对照，噪声仅作尺度参考。不修改主实验设置。"
+        f"总载荷 {force:g} N，每个压头 {force / 2:g} N；间距 {separation:g} mm，质心 ({width / 2:g}, {height / 2:g}) mm。"
+        f"感受野宽度 {receptive:g} mm，两组均为 25 °C、无噪声。"
     )
     st.markdown(
         "**先预测：** 同合力、同真实质心，是否意味着所有通道读数也相同？切换四测点阵列后再判断。"
@@ -161,13 +179,13 @@ def render(width, height, receptive, force, noise):
         },
         width="stretch",
     )
-    if fraction == 0:
+    if separation == 0:
         st.info(
             "间距为零：两个载荷位置重合，已退化为同一个接触假设，响应相同不能作为两个分离接触不可辨识的证据。"
         )
     elif case["maximum"] < 1e-12:
         st.info(
-            "本配置下，两种不同接触假设的通道响应在数值容差内相同。当前数据无法区分这两个假设；四角对称阵列与等载荷对称接触会出现这种情况。"
+            "在当前方向和阵列布局下，各通道的温补响应在数值容差内相同。试着将双压头转到 45°，再比较两组读数。"
         )
     else:
         st.info(

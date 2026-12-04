@@ -54,5 +54,5 @@ def sequence(joints, offset, temperature, arm_joints):
 def inspector_html(payload):
     directory = Path(__file__).parent
     data = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
-    return (directory / "thumb_inspector.html").read_text().replace(
+    return (directory / "thumb_inspector.html").read_text(encoding="utf-8").replace(
         "__PAYLOAD__", data).replace("__THREE__", (directory / "vendor/three.min.js").read_text())

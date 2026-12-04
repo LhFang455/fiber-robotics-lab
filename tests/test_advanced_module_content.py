@@ -181,6 +181,46 @@ def test_grasp_report_preserves_conditions_and_model_boundary():
     assert "不能替代" in report
 
 
+def test_optical_figures_overlay_the_saved_measurements_in_their_own_coordinates():
+    initial = models.simulate_polarization_sensing(0, 0, 0)
+    current = models.simulate_polarization_sensing(120, 35, 20)
+    sphere = visuals.polarization_figure(current, baseline=initial)
+    traces = {trace.name: trace for trace in sphere.data if trace.showlegend is not False}
+    for name, state in (("基线 A", initial), ("当前 B", current)):
+        trace = traces[name]
+        np.testing.assert_allclose([trace.x[-1], trace.y[-1], trace.z[-1]], state["stokes"])
+    assert traces["基线 A"].line.dash == "dash"
+    assert traces["基线 A"].marker.symbol != traces["当前 B"].marker.symbol
+
+    before = models.simulate_efpi_pressure(0, 32)
+    after = models.simulate_efpi_pressure(.79, 28)
+    spectrum = visuals.efpi_figure(after, baseline=before)
+    traces = {trace.name: trace for trace in spectrum.data}
+    for name, state in (("基线 A", before), ("当前 B", after)):
+        np.testing.assert_allclose(traces[name].x, state["wavelength_nm"])
+        np.testing.assert_allclose(traces[name].y, state["intensity"])
+    assert traces["基线 A"].line.dash == "dash"
+    assert "基线 A" not in [trace.name for trace in visuals.efpi_figure(after).data]
+
+
+def test_optical_comparison_keeps_signed_changes_across_the_azimuth_boundary():
+    params = experiments.OPTICAL_PRESETS["偏振基线"]
+    a = experiments.run_optical_experiment({**params, "twist_deg": -45.})
+    b = experiments.run_optical_experiment({**params, "twist_deg": -40., "gyro_rate_deg_s": -90., "pressure_mpa": .8})
+    rows = {r["指标"]: r for r in experiments.optical_comparison_rows(a, b)}
+    assert rows["方位角"]["基线 A"] == pytest.approx(179.1)
+    assert rows["方位角"]["当前 B"] == pytest.approx(1.2)
+    assert rows["方位角"]["变化量 Δ"] == pytest.approx(2.1)
+    assert rows["扭转"]["变化量 Δ"] == 5
+    assert rows["相位差"]["变化量 Δ"] == pytest.approx(-.4078012691)
+    assert rows["腔长变化"]["单位"] == "nm"
+    assert rows["腔长变化"]["变化量 Δ"] == pytest.approx(-280)
+    assert rows["Stokes S3"]["变化量 Δ"] == pytest.approx(b["results"]["stokes"][2] - a["results"]["stokes"][2])
+    reverse = {r["指标"]: r for r in experiments.optical_comparison_rows(b, a)}
+    assert reverse["方位角"]["变化量 Δ"] == pytest.approx(-2.1)
+    assert all(r["变化量 Δ"] == 0 for r in experiments.optical_comparison_rows(b, b))
+
+
 def test_optical_experiment_exposes_stokes_cross_sensitivity_and_cavity_change():
     baseline = experiments.run_optical_experiment(experiments.OPTICAL_PRESETS["偏振基线"])
     crossed = experiments.run_optical_experiment(experiments.OPTICAL_PRESETS["温度交叉敏感"])

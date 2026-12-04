@@ -57,7 +57,7 @@ def validate_asset(asset):
 
 @lru_cache(maxsize=2)
 def _catalog(stamp):
-    catalog=json.loads(ASSET_FILE.read_text())
+    catalog=json.loads(ASSET_FILE.read_text(encoding="utf-8"))
     if catalog.get('schema')!=1 or catalog.get('coordinates')!='right-handed Y-up':
         raise AssetError('Unsupported asset contract')
     for asset in catalog['assets'].values():
